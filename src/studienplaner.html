@@ -1812,7 +1812,8 @@ function boardHtml(){
       <div class="wb-empty" id="wbEmpty">Tipp irgendwo hin und schreib los. Screenshots mit ⌘V einfügen oder hineinziehen.<br>Mit «Stift» zeichnest du (am Ende kurz halten = gerade Linie), mit «Lasso» verschiebst du Geschriebenes. Zwei Finger zoomen, mit zwei Fingern tippen = rückgängig.</div></div>
   </div>`;
 }
-function wbFingerLabel(){return WB.finger?'Finger zeichnet mit dem Apple Pencil: an':'Finger zeichnet mit dem Apple Pencil: aus'}
+function wbFingerLabel(){return WB.finger?'Mit dem Finger zeichnen: an':'Mit dem Finger zeichnen: aus (nur Pencil)'}
+const fingerHint={};
 
 /* Laden: Seite kann über mehrere Dokumente verteilt sein (Grössenlimit), alte Seiten (v4.0) werden übernommen */
 function wbLoadItems(ps){
@@ -2044,7 +2045,7 @@ function wbLassoPick(poly){
 function wbInkAt(x,y){const r=8/WB.z;const ink=WB.items.filter(i=>i.type==='ink');for(let i=ink.length-1;i>=0;i--)if(inkHit(ink[i],x,y,r))return ink[i];return null}
 function wbHelp(){openSheet(`<div class="pad"><h2>Whiteboard: Gesten und Kürzel</h2><div class="wb-help">
   <h3>iPad und Apple Pencil</h3><ul>
-  <li>Sobald du einmal mit dem Pencil schreibst, zeichnet nur noch der Pencil. Mit dem Finger verschiebst du die Seite, die Hand darf aufliegen.</li>
+  <li>Gezeichnet wird nur mit dem Apple Pencil. Mit dem Finger verschiebst du die Seite, die Hand darf aufliegen. Ohne Pencil (zum Beispiel auf dem iPhone): ⋯ → «Mit dem Finger zeichnen».</li>
   <li>Zwei Finger: zoomen und verschieben. Mit zwei Fingern tippen = rückgängig, mit drei Fingern tippen = wiederholen.</li>
   <li>Druck und Neigung: fester drücken = dicker, Pencil flach halten = breit schattieren. Im ⋯-Menü abschaltbar.</li>
   <li>Stift oder Marker am Ende kurz still halten: der Strich wird zur geraden Linie.</li>
@@ -2087,7 +2088,7 @@ function wbBind(v){
     if(e.pointerType==='touch'&&cur&&cur.ptype==='pen')return;
     if(e.pointerType==='touch'&&WB.penSeen&&!WB.finger&&wbIsDraw(WB.tool)&&Date.now()-WB.penT<350)return;
     if(e.pointerType==='pen'){
-      if(!WB.penSeen){WB.penSeen=true;LS.set('wbPen',true);if(!WB.finger)toast('Apple Pencil erkannt: Ab jetzt zeichnet nur der Pencil, mit dem Finger verschiebst du.')}
+      if(!WB.penSeen){WB.penSeen=true;LS.set('wbPen',true);if(!WB.finger)toast('Apple Pencil erkannt: Der Pencil zeichnet, mit dem Finger verschiebst du.')}
       /* Pencil setzt auf, während die Hand schon liegt: Hand-Geste abbrechen */
       for(const k of Object.keys(WB.ptrs))if(WB.ptrs[k].t==='touch')delete WB.ptrs[k];
       if(cur&&(cur.kind==='pan'||cur.kind==='pinch'))WB.act=null;
@@ -2105,7 +2106,8 @@ function wbBind(v){
     if(ids.length>1)return;
     const base={sx:e.clientX,sy:e.clientY,moved:false,id:e.pointerId,ptype:e.pointerType};
     const p=wbToCanvas(e.clientX,e.clientY);
-    const fingerPans=e.pointerType==='touch'&&WB.penSeen&&!WB.finger;
+    const fingerPans=e.pointerType==='touch'&&!WB.finger;
+    if(fingerPans&&!WB.penSeen&&(wbIsDraw(WB.tool)||WB.tool==='lasso')&&!fingerHint.wb){fingerHint.wb=1;toast('Gezeichnet wird mit dem Apple Pencil, der Finger verschiebt. Ohne Pencil: ⋯ → «Mit dem Finger zeichnen».')}
     const snap=()=>JSON.stringify(WB.items);
     /* Auswahl als Ganzes verschieben */
     if((WB.tool==='select'||WB.tool==='lasso')&&WB.multi.length&&e.target.closest('.wb-gsel')){
@@ -2839,7 +2841,7 @@ document.addEventListener('click',async e=>{
   else if(act==='wb-tint'){const it=WB.sel&&wbFind(WB.sel);if(it){wbSnap();if(el.dataset.c==='none')delete it.color;else it.color=el.dataset.c;wbRenderItems();wbChanged()}}
   else if(act==='wb-bigimg'){if(WB.sel)wbLightbox(WB.sel)}
   else if(act==='wb-clear'){if(!WB.items.length)return;wbSnap();WB.items=[];WB.sel=null;WB.multi=[];wbRenderItems();wbChanged();toast('Seite geleert. Mit ↶ rückgängig machen.')}
-  else if(act==='wb-finger'){WB.finger=!WB.finger;LS.set('wbFinger2',WB.finger);toast(WB.finger?'Finger zeichnet jetzt auch, wenn du den Apple Pencil benutzt.':'Nur der Apple Pencil zeichnet. Mit dem Finger verschiebst du die Seite.');el.textContent=wbFingerLabel()}
+  else if(act==='wb-finger'){WB.finger=!WB.finger;LS.set('wbFinger2',WB.finger);toast(WB.finger?'Der Finger zeichnet jetzt auch. Verschieben mit zwei Fingern.':'Nur der Apple Pencil zeichnet. Mit dem Finger verschiebst du.');el.textContent=wbFingerLabel()}
   else if(act==='wb-png')wbExportPng();
   else if(act==='wb-pressure'){WB.pressure=!WB.pressure;LS.set('wbPressure',WB.pressure);el.textContent=WB.pressure?'Druckempfindlicher Pencil: an':'Druckempfindlicher Pencil: aus';toast(WB.pressure?'Der Strich wird dicker, je fester du drückst und je flacher du den Pencil hältst.':'Der Pencil zeichnet jetzt gleichmässig dick.')}
   else if(act==='file-open')openFile(el.dataset.id);
@@ -3507,7 +3509,7 @@ function pdBind(){
     const cur=PD.act;
     if(e.pointerType==='touch'&&cur&&cur.ptype==='pen')return; /* Handballen liegt auf */
     if(e.pointerType==='pen'){
-      if(!PD.penSeen){PD.penSeen=true;LS.set('wbPen',true);if(!PD.finger)toast('Apple Pencil erkannt: Ab jetzt schreibt nur der Pencil. Mit dem Finger blätterst und zoomst du.')}
+      if(!PD.penSeen){PD.penSeen=true;LS.set('wbPen',true);if(!PD.finger)toast('Apple Pencil erkannt: Der Pencil schreibt, mit dem Finger blätterst und zoomst du.')}
       for(const k of Object.keys(PD.ptrs))if(PD.ptrs[k].t==='touch')delete PD.ptrs[k];
       if(cur&&(cur.kind==='pan'||cur.kind==='pinch'))PD.act=null}
     pdStopMom();
@@ -3523,7 +3525,8 @@ function pdBind(){
       PD.act={id:e.pointerId,ptype:e.pointerType,sx:e.clientX,sy:e.clientY,moved:false,t0:Date.now(),kind:'gscale',p:sp,ox:b.x0,oy:b.y0,cx:b.x1,cy:b.y1,k:1,snap:JSON.stringify(PD.ink[sp.id]||[])};$('#pdSelBar').hidden=true;return}}
     const base={id:e.pointerId,ptype:e.pointerType,sx:e.clientX,sy:e.clientY,moved:false,t0:Date.now()};
     const L=pdToLayout(e.clientX,e.clientY);const p=pdPageAt(L.x,L.y);const x=p?L.x-p.left:0,y=p?L.y-p.top:0;
-    const fingerPans=e.pointerType==='touch'&&PD.penSeen&&!PD.finger;
+    const fingerPans=e.pointerType==='touch'&&!PD.finger;
+    if(p&&fingerPans&&!PD.penSeen&&PD.tool!=='text'&&!fingerHint.pd){fingerHint.pd=1;toast('Geschrieben wird mit dem Apple Pencil, der Finger blättert. Ohne Pencil: ⋯ → «Mit dem Finger schreiben».')}
     const cap=()=>{try{v.setPointerCapture(e.pointerId)}catch{}};
     /* Auswahl verschieben, auch mit dem Finger */
     if(p&&PD.tool==='lasso'&&pdInSel(p,x,y)){e.preventDefault();cap();PD.act={...base,kind:'gmove',p,x0:x,y0:y,dx:0,dy:0,snap:JSON.stringify(PD.ink[p.id]||[])};$('#pdSelBar').hidden=true;$('#pdSelH').hidden=true;return}
@@ -3606,7 +3609,7 @@ function pdBind(){
 }
 function pdHelp(){openSheet(`<div class="pad"><h2>PDFs: Gesten und Kürzel</h2><div class="wb-help">
   <h3>iPad und Apple Pencil</h3><ul>
-  <li>Sobald du mit dem Pencil schreibst, schreibt nur noch der Pencil. Mit einem Finger blätterst du, die Hand darf aufliegen.</li>
+  <li>Geschrieben wird nur mit dem Apple Pencil. Mit einem Finger blätterst du, die Hand darf aufliegen. Ohne Pencil (zum Beispiel auf dem iPhone): ⋯ → «Mit dem Finger schreiben». Auf dem Mac schreibt die Maus oder das Trackpad.</li>
   <li>Zwei Finger: zoomen. Für Rechnungen nah heranzoomen und die feinste Strichstärke wählen.</li>
   <li>Mit zwei Fingern tippen = rückgängig, mit drei Fingern tippen = wiederholen.</li>
   <li>Fast gerade Linie ziehen und am Ende kurz halten: wird zur geraden Linie (Bruchstrich, Unterstreichen). Kreis, Rechteck oder Dreieck zeichnen und halten: wird zur sauberen Form.</li>
