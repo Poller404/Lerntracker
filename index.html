@@ -882,6 +882,8 @@ body.pd-open .fab,body.pd-open .fs-bar{display:none}
 @media (pointer:coarse){.pd-selh{width:30px;height:30px;margin:-15px 0 0 -15px}}
 .pd-er{position:absolute;left:0;top:0;z-index:4;border-radius:50%;border:1.5px solid rgb(21 23 28 / .55);background:rgb(255 255 255 / .35);box-shadow:0 0 0 1px rgb(255 255 255 / .7);pointer-events:none}
 .pd-erdot{background:transparent!important;box-shadow:inset 0 0 0 1.5px currentColor}
+.pd-tsel{fill:rgb(59 130 246 / .28)}
+.pd-view.tool-select{cursor:text}
 .pd-flash{fill:rgb(255 214 10 / .45);stroke:#e0a800;stroke-width:1px}
 @media (prefers-reduced-motion:no-preference){.pd-flash{animation:pdFlash 2.4s ease-out forwards}@keyframes pdFlash{0%,60%{opacity:1}to{opacity:0}}}
 .pd-bmbtn[aria-pressed="true"]{color:var(--accent)}
@@ -3008,8 +3010,8 @@ const PD_A4=[595.3,841.9];
 const PD_GAP=18;
 const PD_CHUNK=170000;
 const PD_ERW=[5,10,18]; /* Radierer-Radius in Bildschirmpunkten */
-const PD_TOOLS=[['pen','Stift','P'],['hl','Marker','M'],['erase','Radierer','E'],['lasso','Lasso','L'],['shape','Form','F'],['text','Text','T']];
-const PD_ICO={...WB_TOOL_ICO,text:'<path d="M4.5 5.5V4h11v1.5M10 4v12M7.5 16h5"/>',find:'<circle cx="8.5" cy="8.5" r="5"/><path d="M12.3 12.3L16.5 16.5"/>',bm:'<path d="M6 3.5h8v13l-4-3-4 3z"/>'};
+const PD_TOOLS=[['pen','Stift','P'],['hl','Marker','M'],['erase','Radierer','E'],['lasso','Lasso','L'],['shape','Form','F'],['text','Text','T'],['select','Auswählen','S']];
+const PD_ICO={...WB_TOOL_ICO,select:'<path d="M8 3.5h4M8 16.5h4M10 3.5v13"/><path d="M4 7v6M16 7v6" stroke-dasharray="1.5 2"/>',text:'<path d="M4.5 5.5V4h11v1.5M10 4v12M7.5 16h5"/>',find:'<circle cx="8.5" cy="8.5" r="5"/><path d="M12.3 12.3L16.5 16.5"/>',bm:'<path d="M6 3.5h8v13l-4-3-4 3z"/>'};
 const PD_CACHE=new Map();
 const PD={doc:null,pdf:null,pages:[],ink:{},tool:LS.get('pdTool','pen'),color:LS.get('pdColor',0),size:LS.get('pdSize',1),hl:LS.get('pdHl',0),hlSize:LS.get('pdHlSize',1),fs:LS.get('pdFs',1),shape:LS.get('pdShape','line'),
   eraseHl:false,eraseMode:LS.get('pdEraseMode','stroke'),erSize:LS.get('pdErSize',1),scribble:LS.get('pdScribble',true),hlSnap:LS.get('pdHlSnap',true),txt:new Map(),found:[],findT:0,hold:LS.get('pdHold',true),finger:LS.get('pdFinger',false),penSeen:LS.get('wbPen',false),thumbs:LS.get('pdThumbs',window.innerWidth>900),
@@ -3147,6 +3149,7 @@ function pdToolsHtml(){const t=PD.tool;
   else if(t==='text')o=pens+`<div class="seg">${PD_FS.map((s,i)=>`<button data-act="pd-fs" data-i="${i}" aria-pressed="${PD.fs===i}" aria-label="Schriftgrösse ${s}" style="font-size:${10+i*2.5}px;font-weight:600">A</button>`).join('')}</div>${PD.doc&&PD.doc.layout&&PD.doc.layout!=='normal'?'<button class="btn ghost small" data-act="pd-note" title="Notiz zur aktuellen Folie tippen (Enter)">+ Notiz zur Folie</button>':'<span class="pd-tip">Auf die Seite tippen</span>'}`;
   else if(t==='hl')o=`<div class="pd-colors">${PD_HL.map((c,i)=>`<button class="sw${PD.hl===i?' on':''}" style="--c:${c}" data-act="pd-hl" data-i="${i}" title="${PD_HL_LABEL[i]}" aria-label="Marker ${PD_HL_LABEL[i]}"></button>`).join('')}</div><div class="seg">${PD_HLW.map((s,i)=>`<button data-act="pd-hlsize" data-i="${i}" aria-pressed="${PD.hlSize===i}" aria-label="Markerbreite ${i+1}"><i class="pd-hlsz" style="--s:${5+i*4}px"></i></button>`).join('')}</div>`;
   else if(t==='erase')o=`<div class="seg"><button data-act="pd-erasemode" data-m="stroke" aria-pressed="${PD.eraseMode!=='precise'}" title="Ganze Striche löschen">Ganzer Strich</button><button data-act="pd-erasemode" data-m="precise" aria-pressed="${PD.eraseMode==='precise'}" title="Nur wegradieren, was du überfährst">Genau</button></div><div class="seg pd-sizes">${PD_ERW.map((s,i)=>`<button data-act="pd-ersize" data-i="${i}" aria-pressed="${PD.erSize===i}" aria-label="Radierer ${['klein','mittel','gross'][i]}"><i class="dotsz pd-erdot" style="--s:${6+i*5}px"></i></button>`).join('')}</div><div class="seg"><button data-act="pd-erasehl" aria-pressed="${PD.eraseHl}" title="Nur Marker radieren, Schrift bleibt">Nur Marker</button></div>`;
+  else if(t==='select')o=`<span class="pd-tip">Mit dem Pencil oder der Maus über Text im PDF ziehen, dann kopieren</span>`;
   else if(t==='lasso')o=`<span class="pd-tip">Einkreisen, dann verschieben, am Eckpunkt vergrössern, umfärben oder löschen</span>`;
   return `<div class="seg pd-toolseg">${tools}</div><div class="pd-opts">${o}</div>`}
 function pdEditorHtml(){const d=PD.doc;
@@ -3181,13 +3184,13 @@ function pdEditorHtml(){const d=PD.doc;
   <div class="pd-tools" id="pdTools">${pdToolsHtml()}</div>
   <div class="pd-body${PD.thumbs?' thumbs':''}" id="pdBody">
     <aside class="pd-side" id="pdSide" aria-label="Seiten"></aside>
-    <div class="pd-view tool-${PD.tool}" id="pdView" tabindex="-1" aria-label="PDF-Seiten"><div class="pd-stack" id="pdStack"></div><div class="pd-selbar" id="pdSelBar" hidden></div><div class="pd-selh" id="pdSelH" hidden title="Ziehen, um die Auswahl zu vergrössern oder zu verkleinern"></div><div class="pd-er" id="pdEr" hidden></div><span class="pd-zoom num" id="pdZoom" hidden></span></div>
+    <div class="pd-view tool-${PD.tool}" id="pdView" tabindex="-1" aria-label="PDF-Seiten"><div class="pd-stack" id="pdStack"></div><div class="pd-selbar" id="pdSelBar" hidden></div><div class="pd-selbar" id="pdTBar" hidden><button class="btn small" data-act="pd-tcopy">Kopieren</button><button class="btn ghost small" data-act="pd-thl">Markieren</button><button class="btn ghost small" data-act="pd-tfind">Suchen</button></div><div class="pd-selh" id="pdSelH" hidden title="Ziehen, um die Auswahl zu vergrössern oder zu verkleinern"></div><div class="pd-er" id="pdEr" hidden></div><span class="pd-zoom num" id="pdZoom" hidden></span></div>
   </div>
   <div class="pd-banner" id="pdBanner" hidden></div>
   <div class="pd-find" id="pdFind" hidden role="search"><div class="pd-find-h"><input class="inp" id="pdFindQ" type="search" placeholder="Im PDF und in deinen Notizen suchen" autocomplete="off" spellcheck="false" aria-label="Suchen"><button class="btn icon ghost small" data-act="pd-find" aria-label="Suche schliessen">✕</button></div><div class="pd-find-r" id="pdFindR"></div></div>
   <input type="file" id="pd-relink" accept="application/pdf,.pdf" hidden>
   <input type="file" id="pd-img" accept="image/*" hidden>`}
-function pdSetTool(t){PD.tool=t;LS.set('pdTool',t);if(t==='hl')pdTextPreload();if(t!=='erase')pdRing();if(t!=='lasso')pdSetSel(null);if(t!=='text')pdBlurText();const tl=$('#pdTools');if(tl)tl.innerHTML=pdToolsHtml();const v=$('#pdView');if(v)v.className=`pd-view tool-${t}`}
+function pdSetTool(t){PD.tool=t;LS.set('pdTool',t);if(t!=='select')pdTselClear();else pdTextPreload();if(t==='hl')pdTextPreload();if(t!=='erase')pdRing();if(t!=='lasso')pdSetSel(null);if(t!=='text')pdBlurText();const tl=$('#pdTools');if(tl)tl.innerHTML=pdToolsHtml();const v=$('#pdView');if(v)v.className=`pd-view tool-${t}`}
 
 async function pdOpen(id){
   const d=S.pdfs.find(x=>x.id===id);if(!d)return;
@@ -3195,7 +3198,7 @@ async function pdOpen(id){
   closeSheet();
   PD.doc=JSON.parse(JSON.stringify(d));delete PD.doc.cover;
   if(!Array.isArray(PD.doc.pages)||!PD.doc.pages.length)PD.doc.pages=[{id:wbUid(),bg:'grid',w:PD_A4[0],h:PD_A4[1]}];
-  PD._pgShown=0;PD.cur=0;PD.txt=new Map();PD.found=[];PD.ink=pdInkOf(id);PD.undo=[];PD.redo=[];PD.sel=null;PD.dirty=new Set();PD.pdf=null;PD.missing='';PD.coverDirty=false;PD.act=null;PD.ptrs={};PD.thumbImg=new Map();
+  PD._pgShown=0;PD.cur=0;PD.txt=new Map();PD.found=[];PD.tsel=null;PD.ink=pdInkOf(id);PD.undo=[];PD.redo=[];PD.sel=null;PD.dirty=new Set();PD.pdf=null;PD.missing='';PD.coverDirty=false;PD.act=null;PD.ptrs={};PD.thumbImg=new Map();
   document.body.classList.add('pd-open');
   let ed=$('#pdEd');if(!ed){ed=document.createElement('div');ed.id='pdEd';ed.className='pd-ed';ed.setAttribute('role','dialog');ed.setAttribute('aria-label','PDF bearbeiten');document.body.appendChild(ed)}
   ed.innerHTML=pdEditorHtml();
@@ -3262,7 +3265,7 @@ function pdPageAt(x,y){for(const p of PD.pages)if(y>=p.top&&y<=p.top+p.h&&x>=p.l
 function pdClamp(){const r=PD.view.getBoundingClientRect();const cw=PD.W*PD.z,ch=PD.H*PD.z;
   if(cw<=r.width)PD.vx=(r.width-cw)/2;else PD.vx=Math.min(24,Math.max(r.width-cw-24,PD.vx));
   PD.vy=Math.min(0,Math.max(Math.min(0,r.height-ch),PD.vy))}
-function pdApply(){PD.raf=0;const st=$('#pdStack');if(!st||!PD.doc)return;pdClamp();st.style.transform=`translate(${PD.vx}px,${PD.vy}px) scale(${PD.z})`;pdCurPage();pdVisible();pdSelBarPos()}
+function pdApply(){PD.raf=0;const st=$('#pdStack');if(!st||!PD.doc)return;pdClamp();st.style.transform=`translate(${PD.vx}px,${PD.vy}px) scale(${PD.z})`;pdCurPage();pdVisible();pdSelBarPos();pdTBarPos()}
 const pdApplySoon=()=>{if(!PD.raf)PD.raf=requestAnimationFrame(pdApply)};
 /* An die Breite der aktuellen Seite anpassen (Querformat-Folien dazwischen ragen dann seitlich hinaus) */
 function pdFitWidth(i){const r=PD.view.getBoundingClientRect();const narrow=r.width<700;const p=PD.pages[i==null?PD.cur:i];const w=p?p.w:PD.W;
@@ -3417,6 +3420,7 @@ function pdHoldArm(act){clearTimeout(act.hold);if(!PD.hold)return;act.hold=setTi
   if(act.s.hl)return;const sh=pdRecognize(p);if(!sh)return;act.shaped=true;act.s.pts=sh;act.s.sh=1;delete act.s.wm;pdLiveUpd()},600)}
 function pdAbort(){const a=PD.act;if(!a)return;clearTimeout(a.hold);if(a.el)a.el.remove();
   if(a.kind==='erase'){for(const pid in a.snaps){PD.ink[pid]=JSON.parse(a.snaps[pid]);pdRenderInk(pid)}}
+  if(a.kind==='tsel')pdTselClear();
   if(a.kind==='gmove'||a.kind==='gscale')pdRenderInk(a.p.id),pdSelDraw();pdRing();PD.act=null}
 function pdErase(act,cx,cy){pdRing(cx,cy);const L=pdToLayout(cx,cy);const p=pdPageAt(L.x,L.y);if(!p)return;const x=L.x-p.left,y=L.y-p.top;const items=PD.ink[p.id];if(!items||!items.length)return;const r=PD_ERW[PD.erSize]/PD.z;
   const ok=s=>s.type==='ink'&&(!PD.eraseHl||s.hl);
@@ -3505,6 +3509,37 @@ async function pdInsertImage(file){if(!PD.doc||!file||!/^image\//.test(file.type
   const it={id:wbUid(),type:'img',media:id,x:R2(cx-w/2),y:R2(cy-h/2),w:R2(w),h:R2(h)};
   pdSnap([p.id]);(PD.ink[p.id]=PD.ink[p.id]||[]).push(it);pdChanged(p.id);pdSetTool('lasso');pdSetSel({pid:p.id,ids:[it.id]});pdThumbInkSoon(p.id);
   toast('Bild eingefügt. Verschieben mit dem Lasso, Grösse am runden Griff unten rechts.')}
+/* Text im PDF auswählen und kopieren */
+function pdCharX(t){if(t.cx)return t.cx;const L=t.s.length,mw=pdMeasure(t.s);const out=[];for(let k=0;k<=L;k++)out.push(t.x0+(t.x1-t.x0)*(mw?pdMeasure(t.s.slice(0,k))/mw:k/Math.max(1,L)));return t.cx=out}
+function pdCharAt(items,x,y,loose){let best=null,bd=Infinity;
+  items.forEach((t,i)=>{if(!t.s)return;const pad=(t.y1-t.y0)*.15;const dy=y<t.y0-pad?t.y0-pad-y:y>t.y1+pad?y-t.y1-pad:0;const dx=x<t.x0?t.x0-x:x>t.x1?x-t.x1:0;const d=dy*4+dx;if(d<bd){bd=d;best=i}});
+  if(best==null||(!loose&&bd>24/PD.z))return null;const t=items[best];if(!t.flat)return {i:best,k:x<(t.x0+t.x1)/2?0:t.s.length};
+  const cx=pdCharX(t);let k=0,kd=Infinity;cx.forEach((v,j)=>{const d=Math.abs(v-x);if(d<kd){kd=d;k=j}});return {i:best,k}}
+const pdTOrd=(a,b)=>a.i<b.i||(a.i===b.i&&a.k<=b.k)?[a,b]:[b,a];
+function pdTRange(items,a,b){const [lo,hi]=pdTOrd(a,b);const rects=[];let text='';
+  for(let i=lo.i;i<=hi.i;i++){const t=items[i];if(!t.s)continue;const L=t.s.length;const k0=i===lo.i?lo.k:0,k1=i===hi.i?hi.k:L;
+    if(k1>k0){if(t.flat){const cx=pdCharX(t);rects.push({x0:cx[k0],x1:cx[k1],y0:t.y0,y1:t.y1})}else rects.push({x0:t.x0,x1:t.x1,y0:t.y0,y1:t.y1});text+=t.s.slice(k0,k1)}
+    const nx=items[i+1];if(i<hi.i&&nx){if(t.eol||Math.abs(nx.y0-t.y0)>(t.y1-t.y0)*.5)text+='\n';else if(nx.x0>t.x1+1&&!/\s$/.test(t.s))text+=' '}}
+  return {rects,text:text.replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim()}}
+async function pdTselStart(act,x,y){if(!act.p.n||!PD.pdf){toast(PD.missing?'Das Original-PDF fehlt auf diesem Gerät.':'Auf leeren Seiten gibt es keinen PDF-Text zum Auswählen.');return}
+  const items=await pdTextItems(act.p.n);if(PD.act!==act&&!act.done)return;
+  if(!items.some(t=>t.s.trim())){toast('Diese Seite enthält keinen auswählbaren Text (zum Beispiel ein Scan).');return}
+  act.items=items;act.a=pdCharAt(items,x,y,false);if(!act.a)return;act.b=act.lx!=null&&pdCharAt(items,act.lx,act.ly,true)||act.a;if(act.done)pdTselEnd(act);else pdTselDraw(act.p,items,act.a,act.b)}
+function pdTselDraw(p,items,a,b){p.el.querySelectorAll('.pd-tsel').forEach(x=>x.remove());const r=pdTRange(items,a,b);
+  p.el.querySelector('.g-ui').insertAdjacentHTML('beforeend',r.rects.map(q=>`<rect class="pd-tsel" x="${q.x0}" y="${q.y0}" width="${Math.max(.5,q.x1-q.x0)}" height="${q.y1-q.y0}"/>`).join(''));return r}
+function pdTselEnd(act){if(!act.items||!act.a||!act.b){pdTselClear();return}const r=pdTselDraw(act.p,act.items,act.a,act.b);if(!r.text){pdTselClear();return}
+  PD.tsel={pid:act.p.id,rects:r.rects,text:r.text};const bar=$('#pdTBar');bar.hidden=false;pdTBarPos()}
+function pdTselClear(){document.querySelectorAll('#pdStack .pd-tsel').forEach(x=>x.remove());PD.tsel=null;const bar=$('#pdTBar');if(bar)bar.hidden=true}
+function pdTBarPos(){const bar=$('#pdTBar'),t=PD.tsel;if(!bar||bar.hidden||!t)return;const p=pdPage(t.pid);if(!p)return;const r=PD.view.getBoundingClientRect();
+  const x0=Math.min(...t.rects.map(q=>q.x0)),x1=Math.max(...t.rects.map(q=>q.x1)),y0=Math.min(...t.rects.map(q=>q.y0)),y1=Math.max(...t.rects.map(q=>q.y1));
+  const sx=PD.vx+(p.left+(x0+x1)/2)*PD.z,top=PD.vy+(p.top+y0)*PD.z,bottom=PD.vy+(p.top+y1)*PD.z;const bw=bar.offsetWidth,bh=bar.offsetHeight;
+  bar.style.left=Math.max(8,Math.min(r.width-bw-8,sx-bw/2))+'px';bar.style.top=(top-bh-12>8?top-bh-12:Math.min(r.height-bh-8,bottom+12))+'px'}
+async function pdCopyText(text){let ok=false;try{await navigator.clipboard.writeText(text);ok=true}catch{}
+  if(!ok){const ta=document.createElement('textarea');ta.value=text;ta.setAttribute('readonly','');ta.style.cssText='position:fixed;left:-9999px;top:0';document.body.appendChild(ta);ta.select();try{ok=document.execCommand('copy')}catch{}ta.remove()}
+  toast(ok?`Kopiert: «${text.length>60?text.slice(0,57).replace(/\s+/g,' ')+'…':text.replace(/\s+/g,' ')}»`:'Kopieren hat nicht geklappt.');return ok}
+function pdTselHl(){const t=PD.tsel;if(!t)return;const p=pdPage(t.pid);if(!p)return;pdSnap([p.id]);const items=PD.ink[p.id]||(PD.ink[p.id]=[]);
+  for(const q of t.rects){const y=R2((q.y0+q.y1)/2);items.push({id:wbUid(),type:'ink',c:PD.hl,w:R2(Math.max(4,(q.y1-q.y0)*1.08)),hl:true,sh:1,pts:[R2(q.x0),y,R2(q.x1),y]})}
+  pdTselClear();pdRenderInk(p.id);pdChanged(p.id)}
 /* Lesezeichen */
 function pdBmUi(){const b=$('#pdBm');const p=PD.pages[PD.cur];if(b)b.setAttribute('aria-pressed',!!(p&&p.bm))}
 function pdBmToggle(i){const dp=PD.doc&&PD.doc.pages[i],rp=PD.pages[i];if(!dp)return;if(dp.bm)delete dp.bm;else dp.bm=true;if(rp)rp.bm=dp.bm;
@@ -3584,6 +3619,7 @@ function pdBind(){
     const cap=()=>{try{v.setPointerCapture(e.pointerId)}catch{}};
     /* Auswahl verschieben, auch mit dem Finger */
     if(p&&PD.tool==='lasso'&&pdInSel(p,x,y)){e.preventDefault();cap();PD.act={...base,kind:'gmove',p,x0:x,y0:y,dx:0,dy:0,snap:JSON.stringify(PD.ink[p.id]||[])};$('#pdSelBar').hidden=true;$('#pdSelH').hidden=true;return}
+    if(p&&PD.tool==='select'&&!fingerPans){e.preventDefault();pdBlurText();cap();pdTselClear();PD.act={...base,kind:'tsel',p,items:null,a:null,b:null};pdTselStart(PD.act,x,y);return}
     if(p&&!fingerPans&&PD.tool!=='text'){
       e.preventDefault();pdBlurText();cap();
       if(PD.tool==='lasso'){pdSetSel(null);const el=pdLive(p,'g-ui');el.setAttribute('class','pd-lasso');el.setAttribute('vector-effect','non-scaling-stroke');PD.act={...base,kind:'lasso',p,pts:[R2(x),R2(y)],el};return}
@@ -3615,6 +3651,7 @@ function pdBind(){
     if(act.kind==='gmove'){const q=loc(e);act.dx=q.x-act.x0;act.dy=q.y-act.y0;const ids=new Set(PD.sel.ids);const tr=`translate(${act.dx} ${act.dy})`;
       act.p.el.querySelectorAll('svg path[data-id]').forEach(el=>{if(ids.has(el.dataset.id))el.setAttribute('transform',tr)});const sb=act.p.el.querySelector('.pd-selbox');if(sb)sb.setAttribute('transform',tr);
       act.p.el.querySelectorAll('.pd-t,.pd-im').forEach(el=>{if(ids.has(el.dataset.id))el.style.transform=`translate(${act.dx}px,${act.dy}px)`});return}
+    if(act.kind==='tsel'){e.preventDefault();const q=loc(e);act.lx=q.x;act.ly=q.y;if(!act.items||!act.a)return;const c=pdCharAt(act.items,q.x,q.y,true);if(c){act.b=c;pdTselDraw(act.p,act.items,act.a,act.b)}return}
     if(act.kind==='gscale'){e.preventDefault();const q=loc(e);const d0=(act.cx-act.ox)+(act.cy-act.oy)||1;const k=Math.max(.15,Math.min(8,((q.x-act.ox)+(q.y-act.oy))/d0));act.k=k;
       const ids=new Set(PD.sel.ids);const tr=`matrix(${k} 0 0 ${k} ${act.ox*(1-k)} ${act.oy*(1-k)})`;
       act.p.el.querySelectorAll('svg path[data-id]').forEach(el=>{if(ids.has(el.dataset.id))el.setAttribute('transform',tr)});const sb=act.p.el.querySelector('.pd-selbox');if(sb)sb.setAttribute('transform',tr);
@@ -3638,6 +3675,7 @@ function pdBind(){
     if(act.kind==='lasso'){act.el.remove();if(e.type==='pointercancel')return;
       if(act.pts.length<8){const q=act.pts;const it=pdInkAt(act.p,q[0],q[1]);pdSetSel(it?{pid:act.p.id,ids:[it.id]}:null);return}
       const ids=pdLassoPick(act.p,act.pts);pdSetSel({pid:act.p.id,ids});if(!ids.length)toast('Nichts eingekreist. Kreise Geschriebenes ganz ein.');return}
+    if(act.kind==='tsel'){act.done=true;if(e.type==='pointercancel'){pdTselClear();return}pdTselEnd(act);return}
     if(act.kind==='gscale'){if(e.type==='pointercancel'||Math.abs(act.k-1)<.01){pdRenderInk(act.p.id,true);pdSelDraw();return}
       const set=new Set(PD.sel.ids),k=act.k,ox=act.ox,oy=act.oy;pdPushUndo({[act.p.id]:act.snap});
       for(const it of PD.ink[act.p.id]||[])if(set.has(it.id)){
@@ -3652,6 +3690,7 @@ function pdBind(){
       if(act.moved){pdMomentum(act);pdQueueRender();return}
       if(e.type==='pointercancel')return;
       if(PD.sel){pdSetSel(null);return}
+      if(PD.tsel){pdTselClear();return}
       if(PD.tool==='text'&&act.p){const ae=document.activeElement;if(ae&&ae.tagName==='TEXTAREA'&&ae.closest('#pdStack')){ae.blur();return}const hit=pdInkAt(act.p,act.x,act.y);if(hit&&hit.type==='text'){const ta=act.p.el.querySelector(`.pd-t[data-id="${hit.id}"] textarea`);if(ta)ta.focus();return}pdAddText(act.p,act.x,act.y);return}
       pdBlurText()}
   };
@@ -3673,10 +3712,11 @@ function pdHelp(){openSheet(`<div class="pad"><h2>PDFs: Gesten und Kürzel</h2><
   <li>«+ Seite» fügt nach der aktuellen Seite ein kariertes Blatt für deine Lösungen ein. In der Seitenübersicht (Seitenzahl oben antippen) verschiebst und löschst du Seiten.</li>
   <li>Lasso: Geschriebenes einkreisen, dann mit dem Finger oder Pencil verschieben, umfärben oder löschen. Am runden Griff unten rechts vergrösserst oder verkleinerst du die Auswahl.</li>
   <li>«+ Einfügen» → Bild oder Screenshot legt ein Bild auf die aktuelle Seite. Auf dem Mac geht auch Einsetzen (⌘V) oder Hineinziehen.</li>
+  <li>Text aus dem PDF kopieren: Werkzeug «Auswählen», mit dem Pencil über den Text ziehen, dann «Kopieren». «Markieren» legt den Marker genau auf die Auswahl.</li>
   <li>Lupe oben: durchsucht den Text im PDF und deine getippten Notizen. Mit dem Lesezeichen daneben markierst du Seiten, die du schnell wiederfinden willst.</li>
   <li>Folien: Unter ⋯ → Notizrand bekommt jede Folie rechts oder unten ein Punkteraster für deine Notizen. Querformat-PDFs bekommen ihn automatisch.</li></ul>
   <h3>Mac</h3><ul>
-  <li><b>P</b> Stift · <b>M</b> Marker · <b>E</b> Radierer · <b>L</b> Lasso · <b>F</b> Form · <b>T</b> Text · <b>B</b> Lesezeichen · <b>⌘F</b> suchen</li>
+  <li><b>P</b> Stift · <b>M</b> Marker · <b>E</b> Radierer · <b>L</b> Lasso · <b>F</b> Form · <b>T</b> Text · <b>S</b> Text auswählen (<b>⌘C</b> kopiert) · <b>B</b> Lesezeichen · <b>⌘F</b> suchen</li>
   <li><b>⌘Z</b> / <b>⇧⌘Z</b> rückgängig/wiederholen · <b>⌘0</b> Seitenbreite · <b>⌘+</b> / <b>⌘−</b> zoomen · <b>Entf</b> löscht die Auswahl · <b>⌘D</b> dupliziert sie</li>
   <li>Trackpad oder Mausrad blättert, mit ⌘ oder Zwei-Finger-Zoom vergrössern · <b>Bild ↑/↓</b> eine Seite weiter · <b>Esc</b> zurück zu den PDFs</li>
   <li><b>Enter</b> tippt eine Notiz zur aktuellen Folie in den Rand, die nächste kommt jeweils darunter. <b>Esc</b> beendet das Tippen.</li></ul>
@@ -3764,6 +3804,9 @@ document.addEventListener('click',async e=>{
   else if(act==='pd-scribble'){PD.scribble=!PD.scribble;LS.set('pdScribble',PD.scribble);el.textContent=pdScribbleLabel();if(PD.scribble)toast('Kritzle schnell hin und her über Geschriebenes, um es zu löschen.')}
   else if(act==='pd-hlsnap'){PD.hlSnap=!PD.hlSnap;LS.set('pdHlSnap',PD.hlSnap);el.textContent=pdHlSnapLabel()}
   else if(act==='pd-find')pdFindToggle();
+  else if(act==='pd-tcopy'){if(PD.tsel)pdCopyText(PD.tsel.text)}
+  else if(act==='pd-thl')pdTselHl();
+  else if(act==='pd-tfind'){const t=PD.tsel;if(!t)return;const q=t.text.replace(/\s+/g,' ').slice(0,80);pdTselClear();pdFindToggle(true);const i=$('#pdFindQ');i.value=q;pdFindRun(q)}
   else if(act==='pd-find-go')pdFindGo(+el.dataset.k);
   else if(act==='pd-bm')pdBmToggle(PD.cur);
   else if(act==='pd-pbm'){closeSheet();pdBmToggle(+el.dataset.i)}
@@ -3826,16 +3869,17 @@ window.addEventListener('keydown',e=>{
   else if(mod&&k==='d'&&PD.sel)document.querySelector('[data-act="pd-sdup"]')?.click();
   else if(mod&&k==='k'){hit=false}
   else if(mod&&k==='f')pdFindToggle(true);
+  else if(mod&&k==='c'&&PD.tsel)pdCopyText(PD.tsel.text);
   else if(!mod&&!e.altKey&&k==='b')pdBmToggle(PD.cur);
   else if(!mod&&(e.key==='Delete'||e.key==='Backspace')&&PD.sel)document.querySelector('[data-act="pd-sdel"]')?.click();
   else if(e.key==='Enter'&&!mod)pdNoteHere();
-  else if(e.key==='Escape'){if(PD.sel)pdSetSel(null);else if(!$('#pdFind').hidden)pdFindToggle(false);else pdClose()}
+  else if(e.key==='Escape'){if(PD.tsel)pdTselClear();else if(PD.sel)pdSetSel(null);else if(!$('#pdFind').hidden)pdFindToggle(false);else pdClose()}
   else if(e.key==='PageDown'||(e.key===' '&&!e.shiftKey))pdGoto(Math.min(PD.pages.length-1,PD.cur+1));
   else if(e.key==='PageUp'||(e.key===' '&&e.shiftKey))pdGoto(Math.max(0,PD.cur-1));
   else if(e.key==='ArrowDown'||e.key==='ArrowUp'){PD.vy+=(e.key==='ArrowDown'?-1:1)*80;pdApply()}
   else if(e.key==='Home')pdGoto(0);
   else if(e.key==='End')pdGoto(PD.pages.length-1);
-  else if(!mod&&!e.altKey&&{p:'pen',m:'hl',e:'erase',l:'lasso',f:'shape',t:'text'}[k])pdSetTool({p:'pen',m:'hl',e:'erase',l:'lasso',f:'shape',t:'text'}[k]);
+  else if(!mod&&!e.altKey&&{p:'pen',m:'hl',e:'erase',l:'lasso',f:'shape',t:'text',s:'select'}[k])pdSetTool({p:'pen',m:'hl',e:'erase',l:'lasso',f:'shape',t:'text',s:'select'}[k]);
   else hit=false;
   if(hit)e.preventDefault();
   e.stopImmediatePropagation();
