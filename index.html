@@ -4,7 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Studienplaner">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#4f46e5">
+<meta name="referrer" content="no-referrer">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js" integrity="sha384-BWcjm9OdFth9TbhCxZPdm+gAOUMAzQy9nmTs12ioXdCcbVnJaPMn+fMUoQCLt60R" crossorigin="anonymous"></script>
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}</style>
 </head>
 <body>
@@ -877,6 +885,24 @@ body.pd-open .fab,body.pd-open .fs-bar{display:none}
   .pd-tools{gap:8px;padding-left:8px;padding-right:8px}
 }
 @media (max-width:430px){.pd-top [data-act="pd-export"]{display:none}}
+/* ---------- Konto: Login-Bildschirm und Sync-Anzeige ---------- */
+.cl-auth{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:calc(20px + env(safe-area-inset-top,0px)) 16px calc(20px + env(safe-area-inset-bottom,0px));background:radial-gradient(1200px 600px at 20% -10%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 60%),var(--bg);overflow-y:auto}
+.cl-auth[hidden]{display:none}
+.cl-box{width:100%;max-width:400px;padding:26px 24px 20px;display:flex;flex-direction:column;gap:14px;border-radius:22px}
+.cl-brand{display:flex;align-items:center;gap:10px}
+.cl-brand .mark{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--grad,var(--accent))}
+.cl-brand b{display:block;font-size:1.05rem}.cl-brand small{color:var(--muted);font-size:.75rem;font-weight:600}
+.cl-h{font-size:1.35rem;margin:4px 0 0;letter-spacing:-.01em}
+#clForm{display:flex;flex-direction:column;gap:12px;margin-top:4px}
+#clForm input{font-size:16px}
+.cl-wide{width:100%;padding:11px 16px;margin-top:2px}
+.cl-msg{min-height:1.2em;margin:0;font-size:.84rem;color:var(--bad)}.cl-msg.ok{color:var(--good,#16a34a)}
+.cl-links{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:.86rem}
+.cl-local{border-top:1px solid var(--line);padding-top:12px;text-align:center;font-size:.82rem}
+.cl-local .link{color:var(--muted)}
+.cl-center{text-align:center;padding:18px 0}
+.cl-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:61;display:flex;align-items:center;gap:8px;padding:7px 14px;border-radius:99px;background:var(--surface);border:1px solid var(--line);box-shadow:0 8px 24px -10px rgb(0 0 0 / .3);font-size:.8rem;font-weight:600;color:var(--muted);pointer-events:none}
+.cl-bar i{width:8px;height:8px;border-radius:50%;background:var(--warn,#f59e0b)}
 </style>
 
 <div class="app" lang="de">
@@ -913,6 +939,7 @@ const S={modules:[],tasks:[],grades:[],notes:[],lessons:[],sessions:[],boards:[]
 const VIEWS=['heute','woche','module','auftraege','noten','notizen','dokumente','lernkarten','lernzeit','einstellungen'];
 const UI={view:'heute',moduleId:null,noteId:null,taskFilter:'offen',taskModule:'',taskMode:'liste',noteQuery:'',noteModule:'',noteMode:'edit',weekOffset:0,notePane:'text',noteAside:true,noteFilter:'',noteTag:'',cardModule:'',learn:null,pdModule:''};
 let db=null;
+const tight=()=>!!db&&!db.big; // claude.ai-Datenbank: Einträge max. ca. 230 kB
 const IDB={h:null,open(){if(this.h)return this.h;return this.h=new Promise((res,rej)=>{try{const r=indexedDB.open('studienplaner',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}})},
   async get(k){const d=await this.open();return new Promise((res,rej)=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})},
   async set(k,v){const d=await this.open();return new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})}};
@@ -1603,11 +1630,11 @@ function icsEvents(txt){
 const calNormUrl=u=>String(u||'').trim().replace(/^webcals?:\/\//i,'https://');
 function calProxyUrl(u){const p=(S.settings.calProxy||'').trim();if(!p)return '';return p.includes('{url}')?p.replace('{url}',encodeURIComponent(u)):p+encodeURIComponent(u)}
 async function calFetchText(url){
-  const u=calNormUrl(url);const tries=[u];const px=calProxyUrl(u);if(px)tries.push(px);let err='blocked';
+  const u=calNormUrl(url);const tries=[];const ef=await clIcsTry(u);if(ef)tries.push(ef);tries.push(u);const px=calProxyUrl(u);if(px)tries.push(px);let err='blocked';
   for(const t of tries){
-    try{const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),20000);const r=await fetch(t,{cache:'no-store',signal:ctl.signal});clearTimeout(tm);
-      if(!r.ok){err='HTTP '+r.status;continue}const txt=await r.text();if(/BEGIN:VCALENDAR/i.test(txt))return txt;err='Die Adresse liefert keinen Kalender.'}
-    catch{err=t===u&&!px?'blocked':'Der Abruf ist fehlgeschlagen. Prüfe die Internetverbindung.'}
+    try{const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),20000);const r=await fetch(t.url||t,{cache:'no-store',signal:ctl.signal,headers:t.headers||undefined});clearTimeout(tm);
+      if(!r.ok){err='HTTP '+r.status;if(t===ef){try{const m=(await r.text()).slice(0,140);if(m)err=m}catch{}}continue}const txt=await r.text();if(/BEGIN:VCALENDAR/i.test(txt))return txt;err='Die Adresse liefert keinen Kalender.'}
+    catch{err=t===u&&!px?(ef&&err!=='blocked'?err:'blocked'):'Der Abruf ist fehlgeschlagen. Prüfe die Internetverbindung.'}
   }
   throw new Error(err);
 }
@@ -1659,12 +1686,12 @@ async function calSetMap(k,v){const map={...(S.settings.calMap||{})};if(v)map[k]
 function calSection(){
   const st=S.settings;const n=calAll().length;
   return `<section class="card card-pad section" id="calSec"><h2>Kalender-Abo</h2>
-    <p class="hint">Übernimmt die Unterrichtsblöcke direkt aus dem Kalender der Schule. Füge den Abo-Link ein (ICS oder webcal). Der Planer aktualisiert ihn alle drei Stunden von selbst.</p>
+    <p class="hint">Übernimmt die Unterrichtsblöcke direkt aus dem Kalender der Schule. Füge den Abo-Link ein (ICS oder webcal). Der Planer aktualisiert ihn alle drei Stunden von selbst.${CL.user?' Weil du angemeldet bist, holt dein Konto den Kalender über einen eigenen Dienst ab. Einen Proxy brauchst du dafür nicht.':''}</p>
     <div class="field"><label for="calUrl">Abo-Link</label><input id="calUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" value="${esc(st.calUrl||'')}" placeholder="https://… oder webcal://…"></div>
     <p class="hint" id="calStat">${calStatText()}</p>
     <div class="actions"><button class="btn" data-act="cal-sync"${st.calUrl?'':' disabled'}>Jetzt abrufen</button><label class="btn ghost" for="calFile" style="cursor:pointer">ICS-Datei importieren</label><input type="file" id="calFile" accept=".ics,text/calendar" hidden>${n?'<button class="btn ghost" data-act="cal-clear">Termine entfernen</button>':''}</div>
     <label class="check field"><input type="checkbox" id="calHide"${st.calHide!==false?' checked':''}> Im Zeitraum des Kalenders nur Kalenderblöcke zeigen (wöchentliche Lektionen ausblenden)</label>
-    <details class="cal-more"${CAL.err==='blocked'||st.calProxy?' open':''}><summary>Wenn der Abruf blockiert wird</summary>
+    <details class="cal-more"${CAL.err==='blocked'||st.calProxy?' open':''}><summary>${CL.user?'Weitere Wege, falls der Abruf trotzdem scheitert':'Wenn der Abruf blockiert wird'}</summary>
       <p class="hint">Browser dürfen Kalender von fremden Servern nur laden, wenn der Server das erlaubt. Sonst hilft ein Proxy, der den Kalender weiterreicht. Achtung: Der Proxy sieht deinen Abo-Link und den Stundenplan. Am sichersten ist ein eigener Proxy (Anleitung im README) oder der Import der ICS-Datei.</p>
       <div class="field"><label for="calProxy">Proxy-Adresse ({url} wird durch den Abo-Link ersetzt)</label><input id="calProxy" type="url" autocomplete="off" spellcheck="false" value="${esc(st.calProxy||'')}" placeholder="${CAL_PROXY}"></div>
       <div class="actions"><button class="btn ghost small" data-act="cal-proxy">Öffentlichen Proxy eintragen</button>${st.calProxy?'<button class="btn ghost small" data-act="cal-proxy-off">Proxy entfernen</button>':''}</div></details>
@@ -2246,9 +2273,9 @@ const fileKind=n=>{const e=(String(n).split('.').pop()||'').toLowerCase();return
 const filesOf=nid=>S.files.filter(f=>f.noteId===nid).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
 const readAsDataURL=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(f)});
 async function attachFile(file,noteId){
-  const limit=db?230000:60*1048576;
-  if(db&&file.size*1.37>limit){toast(`«${file.name}» ist zu gross für die Online-Version (max. ca. 160 KB). PDFs kannst du trotzdem aufs Whiteboard holen.`);return null}
-  if(!db&&file.size>limit){toast(`«${file.name}» ist grösser als 60 MB.`);return null}
+  const limit=tight()?230000:db?15*1048576:60*1048576;
+  if(tight()&&file.size*1.37>limit){toast(`«${file.name}» ist zu gross für die Online-Version (max. ca. 160 KB). PDFs kannst du trotzdem aufs Whiteboard holen.`);return null}
+  if(!tight()&&file.size>limit){toast(`«${file.name}» ist grösser als ${db?15:60} MB.`);return null}
   const data=await readAsDataURL(file);const id=newId('files');
   try{await save('files',{id,noteId,name:file.name.slice(0,180),type:file.type||'application/octet-stream',size:file.size,data,createdAt:Date.now()},true);if(!S.files.some(x=>x.id===id))S.files.push({id,noteId,name:file.name,type:file.type,size:file.size,data});return id}catch{return null}
 }
@@ -2264,8 +2291,8 @@ async function importPdf(file,noteId){
     const page=await pdf.getPage(i);const v1=page.getViewport({scale:1});const sc=Math.min(2.2,1600/v1.width);const vp=page.getViewport({scale:sc});
     const c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
     await page.render({canvasContext:x,viewport:vp}).promise;
-    let q=.8,data=c.toDataURL('image/jpeg',q);while(db&&data.length>230000&&q>.4){q-=.1;data=c.toDataURL('image/jpeg',q)}
-    if(db&&data.length>230000){const c2=document.createElement('canvas');c2.width=Math.round(c.width*.7);c2.height=Math.round(c.height*.7);c2.getContext('2d').drawImage(c,0,0,c2.width,c2.height);data=c2.toDataURL('image/jpeg',.6)}
+    let q=.8,data=c.toDataURL('image/jpeg',q);while(tight()&&data.length>230000&&q>.4){q-=.1;data=c.toDataURL('image/jpeg',q)}
+    if(tight()&&data.length>230000){const c2=document.createElement('canvas');c2.width=Math.round(c.width*.7);c2.height=Math.round(c.height*.7);c2.getContext('2d').drawImage(c,0,0,c2.width,c2.height);data=c2.toDataURL('image/jpeg',.6)}
     const mid=await saveMedia(data,noteId);if(!mid)break;
     const h=Math.round(W*vp.height/vp.width);
     const it={id:wbUid(),type:'img',media:mid,x:Math.round(start.x),y:Math.round(y),w:W,h,src:`${file.name.slice(0,80)} · S. ${i}`};
@@ -2308,7 +2335,7 @@ function compressImage(file,maxW=1600,q=.78){
   return new Promise(res=>{const url=URL.createObjectURL(file);const im=new Image();
     im.onload=()=>{let w=im.naturalWidth,h=im.naturalHeight;let mw=maxW,qq=q,out='';
       for(let tries=0;tries<6;tries++){const r=Math.min(1,mw/w);const c=document.createElement('canvas');c.width=Math.round(w*r);c.height=Math.round(h*r);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);out=c.toDataURL('image/jpeg',qq);
-        if(!db||out.length<230000)break;mw*=.8;qq=Math.max(.5,qq-.08)}
+        if(!tight()||out.length<230000)break;mw*=.8;qq=Math.max(.5,qq-.08)}
       URL.revokeObjectURL(url);res(out)};
     im.onerror=()=>{URL.revokeObjectURL(url);toast('Dieses Bild kann ich nicht lesen.');res(null)};im.src=url});
 }
@@ -2391,7 +2418,7 @@ function vLernzeit(){
 }
 
 function vSettings(){
-  const counts=COLS.filter(c=>c!=='cal').map(c=>`${S[c].length} ${({modules:'Module',tasks:'Aufträge',grades:'Noten',notes:'Notizen',lessons:'Lektionen',sessions:'Lerneinheiten',boards:'Whiteboard-Teile',media:'Bilder',reviews:'Kartenstände',files:'Dateien'})[c]}`).join(' · ')+` · ${calAll().length} Kalendertermine`;
+  const counts=COLS.filter(c=>c!=='cal'&&c!=='pdfink').map(c=>`${S[c].length} ${({modules:'Module',tasks:'Aufträge',grades:'Noten',notes:'Notizen',lessons:'Lektionen',sessions:'Lerneinheiten',boards:'Whiteboard-Teile',media:'Bilder',reviews:'Kartenstände',files:'Dateien',pdfs:'PDFs'})[c]}`).join(' · ')+` · ${calAll().length} Kalendertermine`;
   return `<div class="head"><div><span class="eyebrow">Studienplaner</span><h1>Einstellungen</h1></div></div>
   <div class="grid-2">
     <div class="stack">
@@ -2407,7 +2434,8 @@ function vSettings(){
         <div class="field"><label for="fmin">Dauer eines Fokusblocks (Minuten)</label><input id="fmin" type="number" min="5" max="120" step="5" value="${S.settings.focusMin||25}"></div></section>
     </div>
     <div class="stack">
-      ${db?`<section class="card card-pad section"><h2>Automatisch speichern</h2><p class="hint">Jede Änderung wird sofort in deinem Konto gespeichert und auf Mac, iPad und iPhone synchronisiert. Ein Backup brauchst du nicht.</p></section>`
+      ${clAccountSection()}
+      ${db&&db.kind==='supabase'?'':db?`<section class="card card-pad section"><h2>Automatisch speichern</h2><p class="hint">Jede Änderung wird sofort in deinem Konto gespeichert und auf Mac, iPad und iPhone synchronisiert. Ein Backup brauchst du nicht.</p></section>`
       :FS.sup?`<section class="card card-pad section"><h2>Automatisch speichern</h2><p class="hint">Verbinde einmal eine Speicherdatei, am besten in deinem iCloud-Ordner neben der App. Danach wird jede Änderung nach einer Sekunde automatisch hineingeschrieben und beim nächsten Öffnen wieder geladen.</p><p class="hint" id="fsStat">${fsStatText()}</p><div class="actions"><button class="btn" data-act="fs-new">${FS.h?'Andere Datei anlegen':'Speicherdatei anlegen'}</button><button class="btn ghost" data-act="fs-open">Bestehende Datei öffnen</button>${FS.h?'<button class="btn ghost" data-act="fs-off">Trennen</button>':''}</div></section>`
       :`<section class="card card-pad section"><h2>Automatisch speichern</h2><p class="hint">Alles wird automatisch in diesem Browser gespeichert. Direkt in eine Datei schreiben kann dieser Browser (z. B. Safari) aber nicht. Öffne die App dafür in Chrome oder Edge, oder nutze die Online-Version, die über alle Geräte synchronisiert.</p></section>`}
       <section class="card card-pad section"><h2>Daten sichern</h2>
@@ -2936,7 +2964,7 @@ function vDokumente(){
     <div class="actions"><button class="btn ghost" data-act="pd-blank">+ Leeres Heft</button><label class="btn" for="pd-file">PDF importieren</label></div></div>
   ${mods.length&&all.length?`<div class="pd-filter"><div class="seg" role="group" aria-label="Nach Modul filtern"><button data-act="pd-filter" data-id="" aria-pressed="${!UI.pdModule}">Alle</button>${mods.map(m=>`<button data-act="pd-filter" data-id="${m.id}" aria-pressed="${UI.pdModule===m.id}">${esc(mlabel(m))}</button>`).join('')}</div></div>`:''}
   ${list.length?`<div class="pd-grid pd-drop">${list.map(pdCard).join('')}</div>`:`<div class="notice pd-drop"><h2>${all.length?'Keine PDFs in diesem Modul':'Noch keine PDFs'}</h2><p>Importiere Skripte, Aufgabenblätter oder Mathe-Serien und schreib mit dem Apple Pencil direkt darauf. Zwischen die Seiten kannst du karierte Seiten für deine Rechnungen einfügen. PDFs lassen sich auch hierher ziehen.</p><div class="actions" style="justify-content:center"><label class="btn" for="pd-file">PDF importieren</label><button class="btn ghost" data-act="pd-blank">Leeres Heft</button></div></div>`}
-  <p class="hint">${db?'Die PDF-Dateien bleiben auf diesem Gerät. Deine Handschrift wird mit deinen anderen Geräten synchronisiert; dort verbindest du die gleiche PDF-Datei einmal neu.':'PDFs und Handschrift werden in diesem Browser gespeichert. Das Backup enthält die Handschrift, aber nicht die PDF-Dateien. Mit «Exportieren» bekommst du jederzeit ein normales PDF mit allen Notizen.'}</p>`;
+  <p class="hint">${db&&db.big?'PDFs und Handschrift liegen in deinem Konto und erscheinen auf allen deinen Geräten. Ein PDF wird beim ersten Öffnen auf dem Gerät geladen und bleibt danach auch offline verfügbar.':db?'Die PDF-Dateien bleiben auf diesem Gerät. Deine Handschrift wird mit deinen anderen Geräten synchronisiert; dort verbindest du die gleiche PDF-Datei einmal neu.':'PDFs und Handschrift werden in diesem Browser gespeichert. Das Backup enthält die Handschrift, aber nicht die PDF-Dateien. Mit «Exportieren» bekommst du jederzeit ein normales PDF mit allen Notizen.'}</p>`;
 }
 function pdModuleSec(m){const ds=pdDocs().filter(d=>d.moduleId===m.id);
   return `<section class="section"><div class="section-head"><h2>PDFs</h2><label class="link" for="pd-file" style="cursor:pointer">+ PDF</label></div>
@@ -2954,6 +2982,7 @@ async function pdImport(files){
     try{pdf=await lib.getDocument({data:new Uint8Array(buf.slice(0))}).promise}catch(e){toast(e&&e.name==='PasswordException'?`«${f.name}» ist passwortgeschützt.`:`«${f.name}» kann ich nicht öffnen.`);continue}
     const id=newId('pdfs');
     try{await IDB.set(pdKey(id),buf)}catch{toast('Das PDF konnte nicht im Browser gespeichert werden. Ist der Speicher voll?');continue}
+    if(CL.user)clPdfUp(id,buf.slice(0));
     const pages=[];for(let i=1;i<=pdf.numPages;i++){const v=(await pdf.getPage(i)).getViewport({scale:1});pages.push({id:wbUid(),n:i,w:Math.round(v.width*10)/10,h:Math.round(v.height*10)/10})}
     let cover='';try{cover=await pdCoverFrom(pdf,pages[0],[])}catch{}
     const wide=pages.filter(q=>q.w>q.h).length>pages.length/2;
@@ -2981,7 +3010,7 @@ async function pdDelete(id){const d=S.pdfs.find(x=>x.id===id);if(!d)return;
   if(!confirm(`«${d.title||'Dokument'}» mit allen Notizen darauf löschen?`))return;
   if(PD.doc&&PD.doc.id===id){PD.dirty.clear();await pdClose(true)}
   for(const r of S.pdfink.filter(r=>r.docId===id))await remove('pdfink',r.id);
-  await remove('pdfs',id);await idbDel(pdKey(id));const c=PD_CACHE.get(id);if(c){PD_CACHE.delete(id);try{c.destroy()}catch{}}
+  await remove('pdfs',id);await idbDel(pdKey(id));clPdfDel(id);const c=PD_CACHE.get(id);if(c){PD_CACHE.delete(id);try{c.destroy()}catch{}}
   toast('Dokument gelöscht.');render();
 }
 
@@ -3099,6 +3128,7 @@ async function pdLoadPdf(){
   const doc=PD.doc;const id=doc.id;let pdf=PD_CACHE.get(id);
   if(!pdf){let lib;try{lib=await loadPdfJs()}catch{pdMissing('offline');return}
     let buf=null;try{buf=await IDB.get(pdKey(id))}catch{}
+    if(!buf&&CL.user){toast('PDF wird aus deinem Konto geladen…');buf=await clPdfDown(id)}
     if(!buf){pdMissing('file');return}
     try{pdf=await lib.getDocument({data:new Uint8Array(buf)}).promise;pdCacheSet(id,pdf)}catch{pdMissing('file');return}}
   if(PD.doc!==doc)return;
@@ -3117,6 +3147,7 @@ async function pdRelink(f){
   const need=Math.max(0,...PD.doc.pages.map(p=>p.n||0));
   if(pdf.numPages<need){toast(`Diese Datei hat nur ${pdf.numPages} Seiten, das Dokument braucht ${need}. Ist es die richtige Datei?`);return}
   try{await IDB.set(pdKey(PD.doc.id),buf)}catch{toast('Das PDF konnte nicht gespeichert werden.');return}
+  if(CL.user)clPdfUp(PD.doc.id,buf.slice(0));
   pdCacheSet(PD.doc.id,pdf);PD.pdf=pdf;PD.missing='';pdMissingUi();pdQueueRender();pdThumbs();toast('PDF verbunden.');
 }
 async function pdClose(silent){
@@ -3429,7 +3460,7 @@ function pdWrap(font,text,size,maxW){const ok=ch=>{try{font.encodeText(ch);retur
 async function pdBuild(d,ink){
   let L;try{L=await loadPdfLib()}catch{toast('Für den Export braucht die App einmal Internet.');return null}
   let src=null,pjs=null;
-  if(d.file&&d.pages.some(p=>p.n)){let buf=null;try{buf=await IDB.get(pdKey(d.id))}catch{}
+  if(d.file&&d.pages.some(p=>p.n)){let buf=null;try{buf=await IDB.get(pdKey(d.id))}catch{}if(!buf&&CL.user)buf=await clPdfDown(d.id);
     if(!buf){toast('Das Original-PDF fehlt auf diesem Gerät. Öffne das Dokument und verbinde die Datei.');return null}
     try{src=await L.PDFDocument.load(buf,{ignoreEncryption:true})}catch{toast('Dieses PDF lässt sich nicht exportieren.');return null}
     pjs=PD_CACHE.get(d.id);if(!pjs){try{pjs=await (await loadPdfJs()).getDocument({data:new Uint8Array(buf.slice(0))}).promise;pdCacheSet(d.id,pjs)}catch{toast('Dieses PDF lässt sich nicht exportieren.');return null}}}
@@ -3564,11 +3595,267 @@ window.addEventListener('pagehide',()=>{if(PD.doc)pdFlush()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&PD.doc)pdFlush()});
 (()=>{const i=document.createElement('input');i.type='file';i.id='pd-file';i.accept='application/pdf,.pdf';i.multiple=true;i.hidden=true;document.body.appendChild(i)})();
 
+/* ---------- Konto und Synchronisation (Supabase) ----------
+   Nur in der eigenständigen Version (index.html, z. B. auf GitHub Pages). Login wie im Work Board:
+   E-Mail und Passwort über Supabase Auth, gleiches Projekt, also das gleiche Konto.
+   Daten: Tabelle lt_docs (eine Zeile pro Eintrag, RLS pro Person), PDFs im Storage-Bucket «lerntracker».
+   Offline: Alles liegt zusätzlich im Browser (IndexedDB). Änderungen ohne Netz warten in einer
+   Warteschlange und werden nachgereicht, sobald wieder Verbindung besteht. */
+const SB_URL='https://kxrnwdzxypfepnaafdfn.supabase.co';
+const SB_KEY='sb_publishable_MnMq0DnmXk35gplnmPMhYA_7UJ1YE-8'; // öffentlicher Publishable Key, Schutz über RLS
+const SB_BUCKET='lerntracker',SB_TABLE='lt_docs';
+const CL={client:null,user:null,docs:{},since:'',out:[],ls:{},setL:[],ready:false,flushing:false,pulling:false,again:false,err:'',online:navigator.onLine!==false,at:0,hold:'',persistT:null,pullT:null,retryT:null,chan:null};
+const clAvailable=()=>!window.claude&&typeof supabase!=='undefined'&&/^https?:$/.test(location.protocol);
+const clAuthErr=m=>{m=String(m||'');
+  if(/Invalid login credentials/i.test(m))return 'E-Mail oder Passwort falsch.';
+  if(/Email not confirmed/i.test(m))return 'Bitte bestätige zuerst deine E-Mail-Adresse (Link im Mail).';
+  if(/User already registered/i.test(m))return 'Für diese E-Mail gibt es schon ein Konto. Bitte anmelden.';
+  if(/Password should be at least/i.test(m))return 'Passwort zu kurz (mindestens 10 Zeichen).';
+  if(/different from the old password/i.test(m))return 'Das neue Passwort muss sich vom alten unterscheiden.';
+  if(/weak|pwned|easy to guess/i.test(m))return 'Dieses Passwort ist zu unsicher. Bitte ein längeres wählen.';
+  if(/signups? not allowed|disabled/i.test(m))return 'Neue Konten sind gesperrt. Melde dich mit deinem bestehenden Konto an.';
+  if(/rate limit|too many/i.test(m))return 'Zu viele Versuche. Bitte kurz warten.';
+  if(/session.*(missing|expired)|not authenticated|invalid.*(token|jwt)|expired/i.test(m))return 'Der Link ist abgelaufen oder wurde schon benutzt. Fordere unter «Passwort vergessen?» einen neuen an.';
+  if(/Failed to fetch|NetworkError|Load failed/i.test(m))return 'Keine Verbindung zum Server. Bist du online?';
+  return m};
+const clKey=()=>'sb:'+CL.user.id;
+const clPending=(c,id)=>CL.out.some(o=>o.col===c&&o.id===id);
+function clSnap(c){const m=CL.docs[c]||{};return {docs:Object.keys(m).map(id=>({id,data:()=>m[id]}))}}
+function clNotify(c){
+  if(!CL.ready)return;(clNotify.q||(clNotify.q=new Set())).add(c);
+  if(clNotify.t)return;clNotify.t=1;queueMicrotask(()=>{clNotify.t=0;const q=[...clNotify.q];clNotify.q.clear();
+    for(const k of q){if(k==='settings'){const d=(CL.docs.settings||{}).main;for(const f of CL.setL)try{f({exists:!!d,data:()=>d})}catch{}}
+      else for(const f of CL.ls[k]||[])try{f(clSnap(k))}catch{}}})}
+function clPersist(){clearTimeout(CL.persistT);CL.persistT=setTimeout(clPersistNow,400)}
+async function clPersistNow(){clearTimeout(CL.persistT);if(!CL.user)return;try{await IDB.set(clKey(),{docs:CL.docs,since:CL.since,out:CL.out,at:Date.now()})}catch{}}
+function clPut(c,id,data){
+  if(data)(CL.docs[c]||(CL.docs[c]={}))[id]=data;else if(CL.docs[c])delete CL.docs[c][id];
+  CL.out=CL.out.filter(o=>!(o.col===c&&o.id===id));CL.out.push({col:c,id,data:data||null});
+  clNotify(c);clPersist();clFlushSoon();clStatusUi()}
+/* Gleiche Schnittstelle wie die claude.ai-Datenbank, damit der übrige Code unverändert bleibt */
+const clDb={kind:'supabase',big:true,
+  collection(c){return {
+    doc(id){id=id||('x'+Date.now().toString(36)+Math.random().toString(36).slice(2,10));return {id,
+      set:async d=>clPut(c,id,JSON.parse(JSON.stringify(d))),delete:async()=>clPut(c,id,null)}},
+    onSnapshot(cb){(CL.ls[c]||(CL.ls[c]=[])).push(cb);if(CL.ready)queueMicrotask(()=>cb(clSnap(c)));return()=>{}}}},
+  doc(path){const [c,id]=path.split('/');return {
+    set:async d=>clPut(c,id,JSON.parse(JSON.stringify(d))),
+    onSnapshot(cb){if(c==='settings')CL.setL.push(cb);if(CL.ready){const d=(CL.docs.settings||{}).main;queueMicrotask(()=>cb({exists:!!d,data:()=>d}))}return()=>{}}}}};
+function clFlushSoon(ms=250){clearTimeout(CL.flushT);CL.flushT=setTimeout(clFlush,ms)}
+async function clFlush(){
+  if(CL.flushing||!CL.user||!CL.out.length)return;CL.flushing=true;
+  try{
+    while(CL.out.length){
+      const batch=[];let size=0;
+      for(const o of CL.out){const l=o.data?JSON.stringify(o.data).length:60;if(batch.length&&(size+l>3e6||batch.length>=150))break;batch.push(o);size+=l}
+      const rows=batch.map(o=>({user_id:CL.user.id,col:o.col,id:o.id,data:o.data,deleted:!o.data}));
+      const {error}=await CL.client.from(SB_TABLE).upsert(rows,{onConflict:'user_id,col,id'});
+      if(error)throw error;
+      CL.out=CL.out.filter(o=>!batch.includes(o));CL.at=Date.now();clPersist();
+    }
+    CL.err='';CL.online=true;
+  }catch(e){CL.err=clAuthErr(e&&e.message);CL.online=navigator.onLine!==false&&!/fetch|network|load failed/i.test(String(e&&e.message));clearTimeout(CL.retryT);CL.retryT=setTimeout(clFlush,20000)}
+  finally{CL.flushing=false;clStatusUi()}
+}
+function clPullSoon(ms=600){clearTimeout(CL.pullT);CL.pullT=setTimeout(clPull,ms)}
+async function clPull(){
+  if(!CL.user)return false;if(CL.pulling){CL.again=true;return false}CL.pulling=true;let ok=false;
+  try{
+    const from=CL.since?new Date(new Date(CL.since).getTime()-60000).toISOString():'';const changed=new Set();let max=CL.since,last=null;
+    for(let page=0;page<500;page++){
+      let q=CL.client.from(SB_TABLE).select('col,id,data,deleted,updated_at').eq('user_id',CL.user.id);
+      // updated_at stammt von clock_timestamp() und ist pro Zeile eindeutig, darum reicht «grösser als» als Blätter-Marke
+      const cur=last?last.updated_at:from;if(cur)q=q.gt('updated_at',cur);
+      const {data,error}=await q.order('updated_at').limit(120);
+      if(error)throw error;
+      for(const r of data){
+        if(!max||r.updated_at>max)max=r.updated_at;
+        if(clPending(r.col,r.id))continue;
+        const m=CL.docs[r.col]||(CL.docs[r.col]={});
+        if(r.deleted||r.data==null){if(r.col in CL.docs&&r.id in m){delete m[r.id];changed.add(r.col)}}
+        else{m[r.id]=r.data;changed.add(r.col)}
+      }
+      if(data.length<120)break;last=data[data.length-1];
+    }
+    CL.since=max;CL.at=Date.now();CL.err='';CL.online=true;ok=true;
+    for(const c of changed)clNotify(c);if(changed.size)clPersist();
+  }catch(e){CL.err=clAuthErr(e&&e.message);CL.online=false}
+  finally{CL.pulling=false;clStatusUi();if(CL.again){CL.again=false;clPullSoon(200)}}
+  return ok;
+}
+function clLive(){
+  try{if(CL.chan)CL.client.removeChannel(CL.chan)}catch{}
+  CL.chan=CL.client.channel('lt-'+CL.user.id)
+    .on('postgres_changes',{event:'*',schema:'public',table:SB_TABLE,filter:'user_id=eq.'+CL.user.id},()=>clPullSoon(400))
+    .subscribe(st=>{if(st==='SUBSCRIBED')clPullSoon(300)});
+}
+window.addEventListener('online',()=>{CL.online=true;if(CL.user){clFlush();clPullSoon(100)}});
+window.addEventListener('offline',()=>{CL.online=false;clStatusUi()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CL.user){clFlush();clPullSoon(150)}});
+setInterval(()=>{if(CL.user&&!document.hidden){clPull();if(CL.out.length)clFlush()}},90000);
+window.addEventListener('pagehide',()=>{if(CL.user)clPersistNow()});
+
+/* Lokale Daten (aus der Zeit vor dem Login) einmalig ins Konto übernehmen */
+async function clMigrate(){
+  const flag='migrated_'+CL.user.id;if(LS.get(flag,false))return;
+  let d=null;if(idbOk){try{d=await IDB.get('data')}catch{}}const ls=LS.get('data',null);if(!d||(ls&&(ls.savedAt||0)>(d.savedAt||0)))d=ls||d;
+  let n=0;
+  if(d){for(const c of COLS)for(const x of (Array.isArray(d[c])?d[c]:[])){if(!x||!x.id)continue;const m=CL.docs[c]||{};if(m[x.id]||clPending(c,x.id))continue;const v={...x};delete v.id;clPut(c,x.id,JSON.parse(JSON.stringify(v)));n++}
+    if(d.settings&&!(CL.docs.settings||{}).main){clPut('settings','main',{...S.settings,...d.settings});n++}}
+  LS.set(flag,true);
+  if(n)toast(`${n} Einträge von diesem Gerät in dein Konto übernommen.`);
+}
+/* PDF-Originale: Storage-Ordner pro Person */
+const clPdfPath=id=>CL.user.id+'/'+id+'.pdf';
+const clPdfUpKey=()=>'pdfup_'+(CL.user&&CL.user.id);
+async function clPdfUp(id,buf){
+  if(!CL.user||!buf)return false;
+  if(buf.byteLength>50*1048576){toast('Dieses PDF ist grösser als 50 MB und bleibt nur auf diesem Gerät.');return false}
+  try{const {error}=await CL.client.storage.from(SB_BUCKET).upload(clPdfPath(id),new Blob([buf],{type:'application/pdf'}),{upsert:true,contentType:'application/pdf'});
+    if(error)return false;const s=LS.get(clPdfUpKey(),[]);if(!s.includes(id)){s.push(id);LS.set(clPdfUpKey(),s)}return true}catch{return false}}
+async function clPdfDown(id){
+  if(!CL.user)return null;
+  try{const {data,error}=await CL.client.storage.from(SB_BUCKET).download(clPdfPath(id));if(error||!data)return null;
+    const buf=await data.arrayBuffer();try{await IDB.set(pdKey(id),buf)}catch{}return buf}catch{return null}}
+async function clPdfDel(id){if(!CL.user)return;try{await CL.client.storage.from(SB_BUCKET).remove([clPdfPath(id)])}catch{}LS.set(clPdfUpKey(),LS.get(clPdfUpKey(),[]).filter(x=>x!==id))}
+async function clPdfSyncAll(){ // PDFs, die nur auf diesem Gerät liegen, hochladen
+  if(!CL.user||!idbOk)return;const done=new Set(LS.get(clPdfUpKey(),[]));
+  for(const d of S.pdfs){if(!d.file||done.has(d.id))continue;let b=null;try{b=await IDB.get(pdKey(d.id))}catch{}if(b)await clPdfUp(d.id,b)}}
+/* Kalender-Abo über die eigene Edge Function (umgeht CORS) */
+async function clIcsTry(u){
+  if(!CL.user)return null;let tok='';try{tok=(await CL.client.auth.getSession()).data.session?.access_token||''}catch{}if(!tok)return null;
+  return {url:SB_URL+'/functions/v1/lt-ics?url='+encodeURIComponent(u),headers:{Authorization:'Bearer '+tok,apikey:SB_KEY}}}
+
+/* Status (Einstellungen und kleine Anzeige unten) */
+function clStatusText(){
+  if(!CL.user)return '';
+  if(CL.out.length&&!CL.online)return `Offline: ${CL.out.length===1?'1 Änderung wartet und wird':CL.out.length+' Änderungen warten und werden'} automatisch nachgereicht.`;
+  if(CL.out.length)return CL.err?`${CL.out.length} Änderung${CL.out.length===1?'':'en'} noch nicht gespeichert: ${esc(CL.err)} Neuer Versuch läuft automatisch.`:'Wird gespeichert…';
+  if(CL.err)return 'Letzter Abgleich fehlgeschlagen: '+esc(CL.err);
+  return 'Alles synchronisiert'+(CL.at?`, zuletzt um ${new Date(CL.at).toLocaleTimeString('de-CH',{hour:'2-digit',minute:'2-digit'})}`:'')+'.'}
+function clStatusUi(){
+  const st=$('#clStat');if(st)st.innerHTML=clStatusText();
+  let b=$('#clBar');const show=CL.user&&CL.out.length&&(!CL.online||CL.err);
+  if(show&&!b){b=document.createElement('div');b.id='clBar';b.className='cl-bar';b.setAttribute('role','status');document.body.appendChild(b)}
+  if(b){if(show)b.innerHTML=`<i></i>${CL.online?'Noch nicht gespeichert':'Offline'} · ${CL.out.length===1?'1 Änderung wartet':CL.out.length+' Änderungen warten'}`;else b.remove()}}
+function clAccountSection(){
+  if(window.claude)return '';
+  if(CL.user)return `<section class="card card-pad section"><h2>Konto und Synchronisation</h2>
+    <p class="hint">Angemeldet als <b>${esc(CL.user.email)}</b>. Alles wird in deinem Konto gespeichert und auf Mac, iPad und iPhone abgeglichen, PDFs inklusive. Ohne Internet arbeitest du normal weiter, die Änderungen werden nachgereicht.</p>
+    <p class="hint" id="clStat">${clStatusText()}</p>
+    <div class="actions"><button class="btn ghost" data-act="cl-sync">Jetzt abgleichen</button><button class="btn ghost" data-act="cl-pw">Passwort ändern</button><button class="btn danger" data-act="cl-logout">Abmelden</button></div></section>`;
+  if(clAvailable())return `<section class="card card-pad section"><h2>Konto und Synchronisation</h2><p class="hint">Du arbeitest gerade ohne Konto, nur auf diesem Gerät. Mit deinem Konto (gleiches Login wie im Work Board) werden alle Daten auf deinen Geräten abgeglichen. Bestehende Einträge auf diesem Gerät werden dabei übernommen.</p><div class="actions"><button class="btn" data-act="cl-login">Anmelden</button></div></section>`;
+  return ''}
+
+/* Login-Bildschirm */
+function clOverlay(){let o=$('#clAuth');if(!o){o=document.createElement('div');o.id='clAuth';o.className='cl-auth';
+  o.innerHTML=`<div class="cl-box card" role="dialog" aria-modal="true" aria-labelledby="clTitle"><div class="cl-brand"><i class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#fff" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="M3.5 6.2c2.9-1.5 5.7-1.5 8.5 0v12.6c-2.8-1.5-5.6-1.5-8.5 0z"/><path d="M12 6.2c2.8-1.5 5.6-1.5 8.5 0v12.6c-2.9-1.5-5.7-1.5-8.5 0z"/></svg></i><div><b id="clTitle">Studienplaner</b><small>HF</small></div></div><div id="clBody"></div></div>`;
+  document.body.appendChild(o)}o.hidden=false;return o}
+const clHide=()=>{const o=$('#clAuth');if(o)o.hidden=true};
+const clMsg=(t,ok)=>{const m=$('#clMsg');if(m){m.textContent=t;m.className='cl-msg'+(ok?' ok':'')}};
+function clBody(h,focus){clOverlay();$('#clBody').innerHTML=h;const f=focus&&$(focus);if(f)setTimeout(()=>f.focus(),30)}
+function clViewLoading(t){clBody(`<p class="hint cl-center">${t||'Lade…'}</p>`)}
+function clViewLogin(email){
+  clBody(`<h1 class="cl-h">Anmelden</h1><p class="hint">Mit deinem Konto (gleiches Login wie im Work Board) sind deine Daten auf allen Geräten gleich.</p>
+  <form id="clForm" data-f="login" novalidate>
+    <div class="field"><label for="clEmail">E-Mail</label><input id="clEmail" type="email" autocomplete="username" inputmode="email" value="${esc(email||LS.get('lastEmail',''))}" required></div>
+    <div class="field"><label for="clPw">Passwort</label><input id="clPw" type="password" autocomplete="current-password" required></div>
+    <button class="btn cl-wide" type="submit">Anmelden</button>
+    <p id="clMsg" class="cl-msg" role="alert"></p></form>
+  <div class="cl-links"><button class="link" data-cl="register">Konto erstellen</button><button class="link" data-cl="forgot">Passwort vergessen?</button></div>
+  <div class="cl-local"><button class="link" data-cl="local">Ohne Konto weiter (nur dieses Gerät)</button></div>`,LS.get('lastEmail','')?'#clPw':'#clEmail')}
+function clViewRegister(){
+  clBody(`<h1 class="cl-h">Konto erstellen</h1>
+  <form id="clForm" data-f="register" novalidate>
+    <div class="field"><label for="clName">Vorname</label><input id="clName" type="text" autocomplete="given-name" maxlength="40"></div>
+    <div class="field"><label for="clEmail">E-Mail</label><input id="clEmail" type="email" autocomplete="username" inputmode="email" required></div>
+    <div class="field"><label for="clPw">Passwort (mindestens 10 Zeichen)</label><input id="clPw" type="password" autocomplete="new-password" required></div>
+    <button class="btn cl-wide" type="submit">Registrieren</button>
+    <p id="clMsg" class="cl-msg" role="alert"></p></form>
+  <div class="cl-links"><button class="link" data-cl="login">Ich habe schon ein Konto</button></div>`,'#clName')}
+function clViewNewPw(){
+  clBody(`<h1 class="cl-h">Neues Passwort</h1><p class="hint">Wähle ein neues Passwort für dein Konto.</p>
+  <form id="clForm" data-f="newpw" novalidate>
+    <div class="field"><label for="clPw">Neues Passwort (mindestens 10 Zeichen)</label><input id="clPw" type="password" autocomplete="new-password" required></div>
+    <div class="field"><label for="clPw2">Wiederholen</label><input id="clPw2" type="password" autocomplete="new-password" required></div>
+    <button class="btn cl-wide" type="submit">Passwort speichern</button>
+    <p id="clMsg" class="cl-msg" role="alert"></p></form>
+  ${CL.ready?'<div class="cl-links"><button class="link" data-cl="close">Abbrechen</button></div>':''}`,'#clPw')}
+let clResolve=null;
+function clGate(){ // liefert die Datenbank nach dem Login, oder null für «nur dieses Gerät»
+  return new Promise(res=>{
+    clResolve=res;clViewLoading();
+    try{CL.client=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'sp-auth'}})}catch{clResolve=null;res(null);return}
+    CL.client.auth.onAuthStateChange((ev,session)=>{
+      if(ev==='PASSWORD_RECOVERY'){CL.hold='recovery';clViewNewPw();return}
+      if(CL.hold)return;
+      setTimeout(()=>clSession(session),0); // nicht im Auth-Callback auf Supabase warten
+    });
+  })}
+async function clSession(session){
+  try{if(/[?#&](access_token|code|type|error)=/.test(location.href))history.replaceState(null,'',location.pathname+(VIEWS.includes(UI.view)?'#'+UI.view:''))}catch{}
+  if(!session||!session.user){
+    if(CL.user){CL.user=null;location.reload();return}
+    clViewLogin();return}
+  if(CL.user&&CL.user.id===session.user.id){if(CL.ready)clHide();return}
+  CL.user={id:session.user.id,email:session.user.email||'',name:(session.user.user_metadata||{}).display_name||''};
+  LS.set('lastEmail',CL.user.email);
+  if(!CL.hold)clViewLoading('Deine Daten werden geladen…');
+  let c=null;try{c=await IDB.get(clKey())}catch{}
+  if(c&&c.docs){CL.docs=c.docs;CL.since=c.since||'';CL.out=Array.isArray(c.out)?c.out:[]}
+  const ok=await clPull();
+  if(!ok&&!c){if(CL.hold)return;clBody(`<h1 class="cl-h">Keine Verbindung</h1><p class="hint">Deine Daten konnten nicht geladen werden. ${esc(CL.err)}</p><button class="btn cl-wide" data-cl="retry">Nochmals versuchen</button>`);return}
+  CL.ready=true;
+  await clMigrate();
+  if(CL.user.name&&!S.settings.name&&!((CL.docs.settings||{}).main||{}).name)clPut('settings','main',{...S.settings,...((CL.docs.settings||{}).main||{}),name:CL.user.name});
+  if(!CL.hold)clHide();clLive();clFlush();
+  if(clResolve){const r=clResolve;clResolve=null;r(clDb)}
+  setTimeout(clPdfSyncAll,4000);
+}
+document.addEventListener('submit',async e=>{
+  const f=e.target;if(f.id!=='clForm')return;e.preventDefault();
+  const v=s=>{const el=$(s);return el?el.value:''};const btn=f.querySelector('button[type=submit]');
+  const run=async fn=>{btn.disabled=true;try{await fn()}catch(err){clMsg(clAuthErr(err&&err.message))}finally{btn.disabled=false}};
+  if(f.dataset.f==='login')run(async()=>{const email=v('#clEmail').trim(),pw=v('#clPw');if(!email||!pw){clMsg('Bitte E-Mail und Passwort eingeben.');return}clMsg('');
+    const {error}=await CL.client.auth.signInWithPassword({email,password:pw});if(error)clMsg(clAuthErr(error.message))});
+  else if(f.dataset.f==='register')run(async()=>{const name=v('#clName').trim(),email=v('#clEmail').trim(),pw=v('#clPw');
+    if(!email||!pw){clMsg('Bitte E-Mail und Passwort eingeben.');return}if(pw.length<10){clMsg('Bitte mindestens 10 Zeichen.');return}
+    const {data,error}=await CL.client.auth.signUp({email,password:pw,options:{data:{display_name:name},emailRedirectTo:location.origin+location.pathname}});
+    if(error){clMsg(clAuthErr(error.message));return}
+    if(!data.session)clMsg('Fast geschafft: Bestätige deine E-Mail über den Link, den wir dir geschickt haben. Danach hier anmelden.',true)});
+  else if(f.dataset.f==='newpw')run(async()=>{const a=v('#clPw'),b=v('#clPw2');if(a.length<10){clMsg('Bitte mindestens 10 Zeichen.');return}if(a!==b){clMsg('Die beiden Eingaben sind nicht gleich.');return}
+    const {error}=await CL.client.auth.updateUser({password:a});if(error){clMsg(clAuthErr(error.message));return}
+    const was=CL.hold;CL.hold='';toast('Passwort geändert.');
+    if(was==='recovery'){const {data}=await CL.client.auth.getSession();clSession(data.session)}else clHide()});
+});
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-cl],[data-act^="cl-"]');if(!b)return;const k=b.dataset.cl||b.dataset.act;
+  if(k==='register')clViewRegister();
+  else if(k==='login'&&b.dataset.cl)clViewLogin();
+  else if(k==='close'){CL.hold='';clHide()}
+  else if(k==='retry'){const {data}=await CL.client.auth.getSession();clSession(data.session)}
+  else if(k==='forgot'){const email=($('#clEmail')||{}).value?.trim();if(!email){clMsg('Bitte zuerst deine E-Mail eintragen, dann nochmals tippen.');return}
+    const {error}=await CL.client.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+    clMsg(error?clAuthErr(error.message):'E-Mail zum Zurücksetzen ist unterwegs (falls es ein Konto gibt).',!error)}
+  else if(k==='local'){LS.set('cloudOff',true);clHide();if(clResolve){const r=clResolve;clResolve=null;r(null)}}
+  else if(k==='cl-login'){LS.set('cloudOff',false);location.reload()}
+  else if(k==='cl-sync'){toast('Abgleich läuft…');await clFlush();const ok=await clPull();toast(ok&&!CL.out.length?'Alles synchronisiert.':'Abgleich nicht möglich: '+(CL.err||'offline'))}
+  else if(k==='cl-pw'){CL.hold='change';clViewNewPw()}
+  else if(k==='cl-logout'){
+    if(CL.out.length&&!confirm(`${CL.out.length} Änderungen sind noch nicht im Konto gespeichert und gehen beim Abmelden verloren. Trotzdem abmelden?`))return;
+    if(!CL.out.length&&!confirm('Abmelden? Die Daten bleiben in deinem Konto, auf diesem Gerät werden sie entfernt.'))return;
+    await flushNote?.();const uid=CL.user.id;
+    try{await IDB.set('sb:'+uid,null)}catch{}
+    try{for(const id of LS.get('pdfup_'+uid,[]))await idbDel(pdKey(id))}catch{}
+    CL.user=null;try{await CL.client.auth.signOut()}catch{}location.reload()}
+});
+
 /* ---------- Start ---------- */
 (function(){const h=(location.hash||'').slice(1);if(VIEWS.includes(h))UI.view=h})();
 render();
 (async()=>{
   try{db=await window.claude?.use?.('db')}catch{db=null}
+  if(!db&&clAvailable()&&!LS.get('cloudOff',false)){db=await clGate();render()}
   if(!db){let d=null;if(idbOk){try{d=await IDB.get('data')}catch{idbOk=false}}const ls=LS.get('data',null);if(!d||(ls&&(ls.savedAt||0)>(d.savedAt||0)))d=ls||d;
     if(d){applyData(d);localAt=d.savedAt||0}
     try{navigator.storage?.persist?.()}catch{}
@@ -3584,5 +3871,6 @@ render();
 })();
 </script>
 
+<script>if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});</script>
 </body>
 </html>

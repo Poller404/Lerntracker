@@ -1,6 +1,6 @@
 # Lerntracker
 
-Studienplaner für die HF: Module, Aufträge, Noten, Stundenplan, Notizen und Lernzeit an einem Ort. Eine einzelne HTML-Seite ohne Build-Werkzeuge oder Abhängigkeiten.
+Studienplaner für die HF: Module, Aufträge, Noten, Stundenplan, Notizen und Lernzeit an einem Ort. Eine einzelne HTML-Seite ohne Build-Werkzeuge, online mit Login und Synchronisation über Supabase.
 
 ## Funktionen
 
@@ -15,16 +15,49 @@ Studienplaner für die HF: Module, Aufträge, Noten, Stundenplan, Notizen und Le
 - **Suche** mit ⌘K / Ctrl K über Module, Aufträge und Notizen
 - **Backup** als JSON herunterladen und wieder einlesen
 
-## Zwei Arten, den Planer zu nutzen
+## Online nutzen (GitHub Pages und Supabase)
 
-1. **claude.ai-Version** (synchronisiert zwischen Mac, iPad und iPhone): Die Seite läuft als Artifact auf claude.ai und speichert in dessen Datenbank.
-2. **Eigenständig** (`index.html`): Im Browser öffnen oder über GitHub Pages hosten. Ohne claude.ai speichert der Planer lokal im Browser (localStorage), also nur auf diesem Gerät. Mit «Backup herunterladen» / «Backup einlesen» lassen sich Daten zwischen den Versionen übertragen.
+Die eigenständige Version (`index.html`) läuft auf GitHub Pages unter **https://poller404.github.io/Lerntracker/** und speichert alles in Supabase. Das Login ist dasselbe wie im Work Board (gleiches Supabase-Projekt, gleiches Konto).
+
+- **Anmelden** mit E-Mail und Passwort, dazu Registrieren, «Passwort vergessen?» (Link per Mail), Passwort ändern und Abmelden unter Einstellungen → Konto und Synchronisation.
+- **Synchronisation**: Jede Änderung geht sofort ins Konto und erscheint auf den anderen Geräten (live über Supabase Realtime, zusätzlich beim Zurückkehren in die App und alle 90 Sekunden).
+- **Offline**: Alle Daten liegen zusätzlich im Browser (IndexedDB). Ohne Netz arbeitet die App normal weiter. Änderungen warten in einer Warteschlange (unten angezeigt) und werden nachgereicht. Ein Service Worker hält die App selbst offline bereit.
+- **PDFs**: Die Original-PDFs liegen im privaten Storage-Bucket `lerntracker` (Ordner = eigene Benutzer-ID, max. 50 MB pro Datei). Ein anderes Gerät lädt das PDF beim ersten Öffnen und behält es danach lokal.
+- **Kalender-Abo**: Angemeldet holt die Edge Function `lt-ics` den Kalender (umgeht CORS, nur mit gültigem Login, nur Kalenderdaten bis 5 MB). Der Abo-Link bleibt in den eigenen Daten.
+- **Home-Bildschirm**: In Safari «Teilen → Zum Home-Bildschirm», dann startet der Planer wie eine App.
+- **Ohne Konto**: «Ohne Konto weiter (nur dieses Gerät)» im Login-Bildschirm speichert wie bisher nur lokal. Unter Einstellungen lässt sich das Konto später verbinden.
+
+### Bestehende Daten übernehmen
+
+- Daten, die im gleichen Browser unter der gleichen Adresse schon lokal lagen, werden beim ersten Login automatisch ins Konto übernommen (zusammengeführt, nichts wird überschrieben).
+- Daten aus der lokalen Datei (iCloud-Ordner) oder der claude.ai-Version: dort Einstellungen → «Backup herunterladen», dann in der Online-Version Einstellungen → «Backup einlesen». Eine verbundene Speicherdatei (JSON) lässt sich genauso einlesen.
+- PDFs stecken nicht im Backup. Ein PDF einmal öffnen und mit «PDF auswählen» verbinden, dann liegt es im Konto.
+
+### Supabase-Einrichtung (bereits erledigt)
+
+Projekt `kxrnwdzxypfepnaafdfn` (das gleiche wie das Work Board). Angelegt mit `supabase/migrations/20261127_lerntracker_sync.sql`:
+
+| Teil | Inhalt |
+|---|---|
+| Tabelle `lt_docs` | user_id, col (Sammlung), id, data (jsonb), deleted, updated_at (vom Server gesetzt). RLS: jede Person sieht und ändert nur eigene Zeilen, anon hat keinen Zugriff |
+| Bucket `lerntracker` | privat, nur PDF, Ordner pro Benutzer-ID per Policy |
+| Edge Function `lt-ics` | `supabase/functions/lt-ics/index.ts`, verify_jwt aktiv |
+
+Im Code steht nur der öffentliche Publishable Key. Geheime Schlüssel gehören nie ins Repository.
+
+Damit die Links in den Mails (Passwort zurücksetzen, Konto bestätigen) zurück zum Planer führen, muss in Supabase unter **Authentication → URL Configuration → Redirect URLs** die Adresse `https://poller404.github.io/Lerntracker/**` eingetragen sein.
+
+### claude.ai-Version
+
+Die gleiche Quelle (`src/studienplaner.html`) läuft auch als Artifact auf claude.ai und speichert dort in dessen Datenbank. Login und Supabase sind dort ausgeschaltet. Mit «Backup herunterladen» / «Backup einlesen» lassen sich Daten zwischen den Versionen übertragen.
 
 ## Aufbau
 
 - `src/studienplaner.html` – die eigentliche App (CSS, HTML und JavaScript in einer Datei). Hier wird entwickelt.
 - `build.sh` – erzeugt daraus `index.html` mit vollständigem HTML-Gerüst.
-- `index.html` – gebaute, eigenständige Version.
+- `index.html` – gebaute, eigenständige Version (wird von GitHub Pages ausgeliefert).
+- `sw.js`, `manifest.json`, `icons/` – Offline-Cache und App-Symbol für den Home-Bildschirm.
+- `supabase/` – Datenbank-Migration und Edge Function.
 
 Nach Änderungen an `src/studienplaner.html`: `./build.sh` ausführen.
 
@@ -71,4 +104,4 @@ Der Abo-Link wird nur in den eigenen Daten gespeichert (Browser bzw. claude.ai-D
 
 ## PDFs und Speicher
 
-Die PDF-Datei selbst wird nur im Browser des Geräts gespeichert (IndexedDB), weil sie für die Online-Datenbank zu gross ist. Synchronisiert werden die Angaben zum Dokument und die Handschrift. Auf einem anderen Gerät zeigt der Planer die Notizen sofort an und bittet einmal darum, die gleiche PDF-Datei zu wählen. Für die Anzeige und den Export lädt die App beim ersten Mal pdf.js und pdf-lib von cdnjs (braucht einmal Internet).
+In der Online-Version (angemeldet) liegen die PDF-Dateien im Supabase-Storage und werden auf jedem Gerät beim ersten Öffnen geladen. In der claude.ai-Version und ohne Konto bleibt die PDF-Datei nur im Browser des Geräts (IndexedDB); synchronisiert werden dort nur die Angaben zum Dokument und die Handschrift, und ein anderes Gerät bittet einmal darum, die gleiche PDF-Datei zu wählen. Für Anzeige und Export lädt die App pdf.js und pdf-lib von cdnjs (braucht einmal Internet).
