@@ -882,6 +882,8 @@ body.pd-open .fab,body.pd-open .fs-bar{display:none}
 @media (pointer:coarse){.pd-selh{width:30px;height:30px;margin:-15px 0 0 -15px}}
 .pd-er{position:absolute;left:0;top:0;z-index:4;border-radius:50%;border:1.5px solid rgb(21 23 28 / .55);background:rgb(255 255 255 / .35);box-shadow:0 0 0 1px rgb(255 255 255 / .7);pointer-events:none}
 .pd-erdot{background:transparent!important;box-shadow:inset 0 0 0 1.5px currentColor}
+.paste-menu{position:fixed;z-index:96;padding:5px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 30px -10px rgb(0 0 0 / .35)}
+.paste-menu[hidden]{display:none}
 .pd-tsel{fill:rgb(59 130 246 / .28)}
 .pd-view.tool-select{cursor:text}
 .pd-flash{fill:rgb(255 214 10 / .45);stroke:#e0a800;stroke-width:1px}
@@ -1867,6 +1869,26 @@ function boardHtml(){
       <div class="wb-empty" id="wbEmpty">Tipp irgendwo hin und schreib los. Screenshots mit ⌘V einfügen oder hineinziehen.<br>Mit «Stift» zeichnest du (am Ende kurz halten = gerade Linie), mit «Lasso» verschiebst du Geschriebenes. Zwei Finger zoomen, mit zwei Fingern tippen = rückgängig.</div></div>
   </div>`;
 }
+/* Einfügen auf dem iPad: Safari meldet ⌘V, die Drei-Finger-Geste und «Einsetzen» nur an ein bearbeitbares Element.
+   Darum bekommt beim Antippen von Whiteboard oder PDF ein unsichtbares Feld den Fokus (ohne Bildschirmtastatur). */
+function pasteCatch(){let el=document.getElementById('pasteCatch');if(!el){el=document.createElement('div');el.id='pasteCatch';el.contentEditable='true';el.setAttribute('inputmode','none');el.setAttribute('aria-hidden','true');el.setAttribute('autocorrect','off');el.tabIndex=-1;
+  el.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;overflow:hidden;z-index:-1;outline:none;caret-color:transparent;white-space:pre';
+  el.addEventListener('input',()=>{el.textContent=''});document.body.appendChild(el)}return el}
+function focusCatch(){const ae=document.activeElement;if(ae&&(['INPUT','TEXTAREA','SELECT'].includes(ae.tagName)||(ae.isContentEditable&&ae.id!=='pasteCatch')))return false;try{pasteCatch().focus({preventScroll:true})}catch{}return true}
+const catchFocused=()=>document.activeElement&&document.activeElement.id==='pasteCatch';
+/* Zwischenablage lesen (für das Menü «Einsetzen»): Bild als Datei oder Text */
+function clipRead(fn){if(!navigator.clipboard||!navigator.clipboard.read&&!navigator.clipboard.readText){toast('Einsetzen geht hier mit ⌘V oder mit drei Fingern zusammenziehen.');return}
+  const pr=navigator.clipboard.read?navigator.clipboard.read():navigator.clipboard.readText().then(t=>[{types:['text/plain'],getType:async()=>new Blob([t],{type:'text/plain'})}]);
+  pr.then(async items=>{for(const it of items){const t=it.types.find(x=>x.startsWith('image/'));if(t){const b=await it.getType(t);fn({file:new File([b],'bild.'+(t.split('/')[1]||'png'),{type:t})});return}}
+    for(const it of items)if(it.types.includes('text/plain')){const tx=await (await it.getType('text/plain')).text();if(tx.trim()){fn({text:tx.replace(/\r\n/g,'\n')});return}}
+    toast('In der Zwischenablage ist kein Bild und kein Text.')}).catch(()=>toast('Einsetzen wurde nicht erlaubt. Tippe in der Meldung auf «Einsetzen».'))}
+function pasteMenu(cx,cy,fn){let m=document.getElementById('pasteMenu');if(!m){m=document.createElement('div');m.id='pasteMenu';m.className='paste-menu';m.hidden=true;m.innerHTML='<button class="btn small" type="button">Einsetzen</button>';document.body.appendChild(m);
+    m.firstChild.addEventListener('click',()=>{const f=m._fn;m.hidden=true;if(f)clipRead(f)})}
+  m._fn=fn;m.hidden=false;const w=m.offsetWidth||110,h=m.offsetHeight||44;m.style.left=Math.max(8,Math.min(window.innerWidth-w-8,cx-w/2))+'px';m.style.top=Math.max(8,cy-h-18)+'px'}
+const pasteMenuHide=()=>{const m=document.getElementById('pasteMenu');if(m)m.hidden=true};
+document.addEventListener('pointerdown',e=>{if(!e.target.closest||!e.target.closest('#pasteMenu'))pasteMenuHide()},true);
+/* Bild an einer Stelle im Whiteboard finden (Bilder fangen bei Stift und Marker keine Berührungen) */
+function wbPicAt(x,y){for(let i=WB.items.length-1;i>=0;i--){const it=WB.items[i];if(it.type==='img'&&x>=it.x&&x<=it.x+it.w&&y>=it.y&&y<=it.y+it.h)return it}return null}
 function wbFingerLabel(){return WB.finger?'Mit dem Finger zeichnen: an':'Mit dem Finger zeichnen: aus (nur Pencil)'}
 const fingerHint={};
 
@@ -2164,6 +2186,10 @@ function wbBind(v){
     const fingerPans=e.pointerType==='touch'&&!WB.finger;
     if(fingerPans&&!WB.penSeen&&(wbIsDraw(WB.tool)||WB.tool==='lasso')&&!fingerHint.wb){fingerHint.wb=1;toast('Gezeichnet wird mit dem Apple Pencil, der Finger verschiebt. Ohne Pencil: ⋯ → «Mit dem Finger zeichnen».')}
     const snap=()=>JSON.stringify(WB.items);
+    /* Finger auf einem Bild: verschieben, an der Ecke unten rechts Grösse ändern (bei jedem Werkzeug) */
+    if(e.pointerType==='touch'&&!e.target.closest('.wb-item textarea')){const pic=(fingerPans||WB.tool==='select')&&wbPicAt(p.x,p.y);
+      if(pic){const el=WB.cv.querySelector(`.wb-item[data-id="${pic.id}"]`);if(el){e.preventDefault();blurText();wbSelect(pic.id);const corner=Math.hypot(p.x-(pic.x+pic.w),p.y-(pic.y+pic.h))<=26/WB.z;
+        WB.act=corner?{...base,kind:'resize',it:pic,el,w0:pic.w,h0:pic.h||0,snap:snap()}:{...base,kind:'move',it:pic,el,x0:pic.x,y0:pic.y,snap:snap()};try{v.setPointerCapture(e.pointerId)}catch{}return}}}
     /* Auswahl als Ganzes verschieben */
     if((WB.tool==='select'||WB.tool==='lasso')&&WB.multi.length&&e.target.closest('.wb-gsel')){
       e.preventDefault();blurText();try{v.setPointerCapture(e.pointerId)}catch{}
@@ -2192,8 +2218,9 @@ function wbBind(v){
       WB.act=e.target.classList.contains('wb-rs')?{...base,kind:'resize',it,el:itEl,w0:it.w,h0:it.h||0,snap:snap()}:{...base,kind:'move',it,el:itEl,x0:it.x,y0:it.y,snap:snap()};
       try{v.setPointerCapture(e.pointerId)}catch{}return}
     const editing=!!(document.activeElement&&document.activeElement.tagName==='TEXTAREA');
-    if(!editing)v.focus({preventScroll:true});
+    if(!editing&&!focusCatch())v.focus({preventScroll:true});
     WB.act={...base,kind:'pan',vx:WB.vx,vy:WB.vy,editing,noTap:WB.tool!=='select'&&WB.tool!=='lasso'};
+    if(e.pointerType==='touch'){const a=WB.act,cx=e.clientX,cy=e.clientY;a.lp=setTimeout(()=>{if(WB.act!==a||a.moved)return;a.lpDone=true;pasteMenu(cx,cy,r=>{if(r.file)wbAddImage(r.file,{x:p.x,y:p.y});else if(r.text.startsWith('SPWB1')){let l=null;try{l=JSON.parse(r.text.slice(5))}catch{}if(l)wbPasteItems(l,{x:p.x,y:p.y})}else wbAddText({x:p.x,y:p.y},r.text,false)})},550)}
     try{v.setPointerCapture(e.pointerId)}catch{}
   });
   v.addEventListener('pointermove',e=>{
@@ -2249,6 +2276,8 @@ function wbBind(v){
       if(act.moved&&(act.ox||act.oy)){const ox=act.ox,oy=act.oy;for(const it of act.list)if(it.type==='ink')it.pts=it.pts.map((v,i)=>Math.round((v+(i%2?oy:ox))*10)/10);
         wbSnap(act.snap);wbRenderItems();wbChanged()}
       return}
+    if(act.kind==='pan')clearTimeout(act.lp);
+    if(act.kind==='pan'&&act.lpDone)return;
     if(act.kind==='pan'&&!act.moved){
       if(act.noTap)return;
       const p=wbToCanvas(e.clientX,e.clientY);
@@ -2574,12 +2603,12 @@ document.addEventListener('submit',async e=>{
   if(type==='cut')wbDeleteMany(ids);else toast(`${list.length} ${list.length===1?'Element':'Elemente'} kopiert.`);
 }));
 document.addEventListener('paste',async e=>{
-  if(!$('#noteEditor'))return;
+  if(!$('#noteEditor')||(typeof PD!=='undefined'&&PD.doc))return;
   const ae=document.activeElement;const inText=ae&&ae.id==='ne-body';const boardTa=ae&&ae.tagName==='TEXTAREA'&&ae.closest&&ae.closest('#wbc');
   const items=[...(e.clipboardData&&e.clipboardData.items||[])].filter(i=>i.type&&i.type.startsWith('image/'));
   if(!items.length){const t=e.clipboardData&&e.clipboardData.getData('text');
     if(t&&t.startsWith('SPWB1')&&$('#wbc')&&!inText&&!(ae&&['INPUT','TEXTAREA','SELECT'].includes(ae.tagName))){e.preventDefault();let list=null;try{list=JSON.parse(t.slice(5))}catch{}if(list)wbPasteItems(list);return}
-    if(t&&t.trim()&&ae&&ae.id==='wbc'){e.preventDefault();wbAddText(wbDropPoint(),t.replace(/\r\n/g,'\n'),false)}return}
+    if(t&&t.trim()&&ae&&(ae.id==='wbc'||(ae.id==='pasteCatch'&&$('#wbc')))){e.preventDefault();wbAddText(wbDropPoint(),t.replace(/\r\n/g,'\n'),false)}return}
   e.preventDefault();const file=items[0].getAsFile();if(!file)return;
   if($('#wbc')&&(boardTa||!inText)){let p=null;if(boardTa){const h=wbFind(ae.closest('.wb-item').dataset.id);if(h)p={x:h.x,y:h.y+wbItemH(h)+16}}await wbAddImage(file,p)}
   else await textAddImage(file);
@@ -2980,7 +3009,7 @@ document.addEventListener('keydown',e=>{
     if(!typing&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='a'&&WB.items.length){e.preventDefault();if(WB.tool!=='select'&&WB.tool!=='lasso')wbSetTool('lasso',true);wbSetMulti(WB.items.map(i=>i.id));return}
     if(!typing&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='d'&&wbSelIds().length){e.preventDefault();wbDuplicate();return}
     if(!typing&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&wbSelIds().length&&e.key.startsWith('Arrow')){e.preventDefault();const d=e.shiftKey?24:2;wbNudge(e.key==='ArrowLeft'?-d:e.key==='ArrowRight'?d:0,e.key==='ArrowUp'?-d:e.key==='ArrowDown'?d:0);return}
-    if(!typing&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&(UI.notePane==='board'||WB.full||document.activeElement===$('#wbc'))){const t={v:'select',l:'lasso',p:'pen',m:'hl',f:'shape',e:'erase'}[e.key.toLowerCase()];
+    if(!typing&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&(UI.notePane==='board'||WB.full||document.activeElement===$('#wbc')||catchFocused()&&$('#wbc'))){const t={v:'select',l:'lasso',p:'pen',m:'hl',f:'shape',e:'erase'}[e.key.toLowerCase()];
       if(t){e.preventDefault();wbSetTool(t);return}
       if(e.key.toLowerCase()==='t'){e.preventDefault();wbSetTool('select');wbAddText(wbDropPoint(),'',true);return}}
     if(!typing&&e.key==='Escape'){if(WB.multi.length){wbSetMulti([]);return}if(WB.sel){wbSelect(null);return}if(WB.full){document.querySelector('[data-act="wb-full"]')?.click();return}}
@@ -3207,7 +3236,7 @@ async function pdOpen(id){
   pdThumbs();pdHistUi();
   if(PD.doc.file)pdLoadPdf();
   save('pdfs',{...d,openedAt:Date.now()},true).catch(()=>{});
-  setTimeout(()=>{if(PD.view)PD.view.focus({preventScroll:true})},50);
+  setTimeout(()=>{if(PD.view&&!focusCatch())PD.view.focus({preventScroll:true})},50);
 }
 async function pdLoadPdf(){
   const doc=PD.doc;const id=doc.id;let pdf=PD_CACHE.get(id);
@@ -3498,17 +3527,22 @@ async function pdHlSnap(p,s){if(!PD.hlSnap||!p.n||!PD.pdf)return;const P=s.pts;l
   const Y0=Math.min(...line.map(t=>t.y0)),Y1=Math.max(...line.map(t=>t.y1));const X0=Math.max(x0,Math.min(...line.map(t=>t.x0))),X1=Math.min(x1,Math.max(...line.map(t=>t.x1)));
   if(X1-X0<3||Y1-Y0>60)return;const it=(PD.ink[p.id]||[]).find(i=>i.id===s.id);if(!it||it.pts!==P)return;
   const y=R2((Y0+Y1)/2);it.pts=[R2(X0),y,R2(X1),y];it.sh=1;it.w=R2(Math.max(4,(Y1-Y0)*1.08));pdRenderInk(p.id);pdChanged(p.id)}
+function pdImgAt(p,x,y){const items=PD.ink[p.id]||[];for(let i=items.length-1;i>=0;i--){const it=items[i];if(it.type==='img'&&x>=it.x&&x<=it.x+it.w&&y>=it.y&&y<=it.y+it.h)return it}return null}
+function pdPasteAt(cx,cy,at){pasteMenu(cx,cy,r=>{if(!PD.doc)return;if(r.file)pdInsertImage(r.file,at);else pdPasteText(r.text,at)})}
+function pdPasteText(text,at){const p=at&&at.p||PD.pages[PD.cur];if(!p||!String(text||'').trim())return;const items=PD.ink[p.id]||(PD.ink[p.id]=[]);
+  const fs=Math.round(PD_FS[PD.fs]*Math.max(1,p.sw/720));let x=at?at.x:p.w*.15,y=at?at.y:p.h*.3;const w=Math.max(120,Math.min(360,p.w-x-12));x=Math.max(6,Math.min(x,p.w-w-6));
+  pdSnap([p.id]);const it={id:wbUid(),type:'text',x:R2(x),y:R2(Math.max(0,y-fs*.8)),w,fs,c:PD.color,text:String(text).slice(0,20000)};items.push(it);pdRenderInk(p.id);pdChanged(p.id);toast('Text eingefügt.')}
 /* Bilder und Screenshots auf die aktuelle Seite */
-async function pdInsertImage(file){if(!PD.doc||!file||!/^image\//.test(file.type||''))return;const doc=PD.doc;
+async function pdInsertImage(file,at){if(!PD.doc||!file||!/^image\//.test(file.type||''))return;const doc=PD.doc;
   const data=await compressImage(file,1400);if(!data||PD.doc!==doc)return;
   const dim=await new Promise(res=>{const im=new Image();im.onload=()=>res([im.naturalWidth,im.naturalHeight]);im.onerror=()=>res([4,3]);im.src=data});
   const id=await saveMedia(data,doc.id);if(!id||PD.doc!==doc){if(!id)toast('Das Bild konnte nicht gespeichert werden.');return}
-  const r=PD.view.getBoundingClientRect();const L=pdToLayout(r.left+r.width/2,r.top+r.height*.42);const p=pdPageAt(L.x,L.y)||PD.pages[PD.cur];if(!p)return;
+  const r=PD.view.getBoundingClientRect();const L0=pdToLayout(r.left+r.width/2,r.top+r.height*.42);const p=at&&at.p&&pdPage(at.p.id)||pdPageAt(L0.x,L0.y)||PD.pages[PD.cur];if(!p)return;const L=at?{x:p.left+at.x,y:p.top+at.y}:L0;
   let w=Math.min(p.sw*.55,dim[0]/2,p.w-24),h=w*dim[1]/dim[0];if(h>p.sh*.6){h=p.sh*.6;w=h*dim[0]/dim[1]}
   const cx=Math.max(w/2+6,Math.min(p.w-w/2-6,L.x-p.left)),cy=Math.max(h/2+6,Math.min(p.h-h/2-6,L.y-p.top));
   const it={id:wbUid(),type:'img',media:id,x:R2(cx-w/2),y:R2(cy-h/2),w:R2(w),h:R2(h)};
   pdSnap([p.id]);(PD.ink[p.id]=PD.ink[p.id]||[]).push(it);pdChanged(p.id);pdSetTool('lasso');pdSetSel({pid:p.id,ids:[it.id]});pdThumbInkSoon(p.id);
-  toast('Bild eingefügt. Verschieben mit dem Lasso, Grösse am runden Griff unten rechts.')}
+  toast('Bild eingefügt. Mit dem Finger verschieben, Grösse am runden Griff unten rechts.')}
 /* Text im PDF auswählen und kopieren */
 function pdCharX(t){if(t.cx)return t.cx;const L=t.s.length,mw=pdMeasure(t.s);const out=[];for(let k=0;k<=L;k++)out.push(t.x0+(t.x1-t.x0)*(mw?pdMeasure(t.s.slice(0,k))/mw:k/Math.max(1,L)));return t.cx=out}
 function pdCharAt(items,x,y,loose){let best=null,bd=Infinity;
@@ -3618,7 +3652,8 @@ function pdBind(){
     if(p&&fingerPans&&!PD.penSeen&&PD.tool!=='text'&&!fingerHint.pd){fingerHint.pd=1;toast('Geschrieben wird mit dem Apple Pencil, der Finger blättert. Ohne Pencil: ⋯ → «Mit dem Finger schreiben».')}
     const cap=()=>{try{v.setPointerCapture(e.pointerId)}catch{}};
     /* Auswahl verschieben, auch mit dem Finger */
-    if(p&&PD.tool==='lasso'&&pdInSel(p,x,y)){e.preventDefault();cap();PD.act={...base,kind:'gmove',p,x0:x,y0:y,dx:0,dy:0,snap:JSON.stringify(PD.ink[p.id]||[])};$('#pdSelBar').hidden=true;$('#pdSelH').hidden=true;return}
+    if(p&&fingerPans&&PD.tool!=='text'&&!pdInSel(p,x,y)){const im=pdImgAt(p,x,y);if(im){pdTselClear();pdSetSel({pid:p.id,ids:[im.id]})}}
+    if(p&&(PD.tool==='lasso'||fingerPans)&&pdInSel(p,x,y)){e.preventDefault();cap();PD.act={...base,kind:'gmove',p,x0:x,y0:y,dx:0,dy:0,snap:JSON.stringify(PD.ink[p.id]||[])};$('#pdSelBar').hidden=true;$('#pdSelH').hidden=true;return}
     if(p&&PD.tool==='select'&&!fingerPans){e.preventDefault();pdBlurText();cap();pdTselClear();PD.act={...base,kind:'tsel',p,items:null,a:null,b:null};pdTselStart(PD.act,x,y);return}
     if(p&&!fingerPans&&PD.tool!=='text'){
       e.preventDefault();pdBlurText();cap();
@@ -3628,8 +3663,9 @@ function pdBind(){
       if(PD.tool==='shape'){const s={id:wbUid(),type:'ink',c:PD.color,w:PD_PEN[PD.size],sh:1,pts:[R2(x),R2(y)]};PD.act={...base,kind:'shape',p,s,x0:x,y0:y,el:pdLive(p,'g-pen')};pdLiveUpd();return}
       const hl=PD.tool==='hl';if(hl&&p.n)pdTextItems(p.n);const s={id:wbUid(),type:'ink',c:hl?PD.hl:PD.color,w:hl?PD_HLW[PD.hlSize]:PD_PEN[PD.size],pts:[R2(x),R2(y)]};if(hl)s.hl=true;
       PD.act={...base,kind:'ink',p,s,el:pdLive(p,hl?'g-hl':'g-pen'),pr:[],hx:e.clientX,hy:e.clientY,hold:0};pdPressure(PD.act,e);pdLiveUpd();pdHoldArm(PD.act);return}
-    if(!(e.pointerType==='touch'&&document.activeElement&&document.activeElement.tagName==='TEXTAREA'))v.focus({preventScroll:true});
+    if(!(e.pointerType==='touch'&&document.activeElement&&document.activeElement.tagName==='TEXTAREA')&&!focusCatch())v.focus({preventScroll:true});
     PD.act={...base,kind:'pan',vx:PD.vx,vy:PD.vy,hist:[[e.clientX,e.clientY,performance.now()]],p,x,y};cap();
+    if(e.pointerType==='touch'&&p){const a=PD.act,cx=e.clientX,cy=e.clientY;a.lp=setTimeout(()=>{if(PD.act!==a||a.moved)return;a.lpDone=true;pdPasteAt(cx,cy,{p,x,y})},550)}
   });
   v.addEventListener('pointermove',e=>{
     const ptr=PD.ptrs[e.pointerId];if(!ptr){if(PD.tool==='erase'&&e.pointerType!=='touch')pdRing(e.clientX,e.clientY);return}ptr.x=e.clientX;ptr.y=e.clientY;const act=PD.act;if(!act)return;
@@ -3686,7 +3722,7 @@ function pdBind(){
       const set=new Set(PD.sel.ids);pdPushUndo({[act.p.id]:act.snap});
       for(const it of PD.ink[act.p.id]||[])if(set.has(it.id)){if(it.type!=='ink'){it.x=R2(it.x+act.dx);it.y=R2(it.y+act.dy)}else it.pts=it.pts.map((v,i)=>R2(v+(i%2?act.dy:act.dx)))}
       pdRenderInk(act.p.id);pdSelDraw();pdChanged(act.p.id);return}
-    if(act.kind==='pan'){
+    if(act.kind==='pan'){clearTimeout(act.lp);if(act.lpDone)return;
       if(act.moved){pdMomentum(act);pdQueueRender();return}
       if(e.type==='pointercancel')return;
       if(PD.sel){pdSetSel(null);return}
@@ -3698,7 +3734,7 @@ function pdBind(){
   v.addEventListener('pointerleave',e=>{if(!PD.act||PD.act.kind!=='erase')pdRing()});
   /* Safari: Pencil soll nicht scrollen oder Text markieren */
   v.addEventListener('touchstart',e=>{if(e.target.tagName!=='TEXTAREA'&&!e.target.closest('.pd-selbar'))e.preventDefault()},{passive:false});
-  v.addEventListener('contextmenu',e=>e.preventDefault());
+  v.addEventListener('contextmenu',e=>{e.preventDefault();if(e.pointerType==='touch'||e.pointerType==='pen')return;const L=pdToLayout(e.clientX,e.clientY);const p=pdPageAt(L.x,L.y);if(p)pdPasteAt(e.clientX,e.clientY,{p,x:L.x-p.left,y:L.y-p.top})});
 }
 function pdHelp(){openSheet(`<div class="pad"><h2>PDFs: Gesten und Kürzel</h2><div class="wb-help">
   <h3>iPad und Apple Pencil</h3><ul>
@@ -3711,7 +3747,8 @@ function pdHelp(){openSheet(`<div class="pad"><h2>PDFs: Gesten und Kürzel</h2><
   <li>Marker über eine Textzeile im PDF ziehen: rastet sauber auf die Zeile ein.</li>
   <li>«+ Seite» fügt nach der aktuellen Seite ein kariertes Blatt für deine Lösungen ein. In der Seitenübersicht (Seitenzahl oben antippen) verschiebst und löschst du Seiten.</li>
   <li>Lasso: Geschriebenes einkreisen, dann mit dem Finger oder Pencil verschieben, umfärben oder löschen. Am runden Griff unten rechts vergrösserst oder verkleinerst du die Auswahl.</li>
-  <li>«+ Einfügen» → Bild oder Screenshot legt ein Bild auf die aktuelle Seite. Auf dem Mac geht auch Einsetzen (⌘V) oder Hineinziehen.</li>
+  <li>«+ Einfügen» → Bild oder Screenshot legt ein Bild auf die aktuelle Seite. Kopiertes Foto oder Text: mit drei Fingern zusammenziehen, oder mit dem Finger lange auf die Seite drücken und «Einsetzen» tippen. Auf dem Mac ⌘V, Rechtsklick oder Hineinziehen.</li>
+  <li>Bilder verschiebst du mit dem Finger, die Grösse änderst du am runden Griff unten rechts.</li>
   <li>Text aus dem PDF kopieren: Werkzeug «Auswählen», mit dem Pencil über den Text ziehen, dann «Kopieren». «Markieren» legt den Marker genau auf die Auswahl.</li>
   <li>Lupe oben: durchsucht den Text im PDF und deine getippten Notizen. Mit dem Lesezeichen daneben markierst du Seiten, die du schnell wiederfinden willst.</li>
   <li>Folien: Unter ⋯ → Notizrand bekommt jede Folie rechts oder unten ein Punkteraster für deine Notizen. Querformat-PDFs bekommen ihn automatisch.</li></ul>
@@ -3852,7 +3889,10 @@ document.addEventListener('submit',async e=>{const f=e.target;
 document.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.querySelector('.pd-drop.over')?.classList.remove('over')});
 document.addEventListener('dragover',e=>{if(PD.doc&&e.dataTransfer&&[...e.dataTransfer.types].includes('Files'))e.preventDefault()});
 document.addEventListener('drop',e=>{if(!PD.doc||!e.dataTransfer||!e.dataTransfer.files.length)return;e.preventDefault();e.stopImmediatePropagation();const fs=[...e.dataTransfer.files].filter(f=>/^image\//.test(f.type));if(fs.length)fs.reduce((c,f)=>c.then(()=>pdInsertImage(f)),Promise.resolve());else toast('Hier kannst du Bilder hineinziehen. PDFs importierst du in der Bibliothek.')},true);
-document.addEventListener('paste',e=>{if(!PD.doc||!e.clipboardData)return;const f=[...e.clipboardData.files].find(f=>/^image\//.test(f.type));if(!f)return;e.preventDefault();pdInsertImage(f)});
+document.addEventListener('paste',e=>{if(!PD.doc||!e.clipboardData)return;const cd=e.clipboardData;
+  let f=[...(cd.files||[])].find(f=>/^image\//.test(f.type));if(!f){const it=[...(cd.items||[])].find(i=>i.kind==='file'&&/^image\//.test(i.type));if(it)f=it.getAsFile()}
+  if(f){e.preventDefault();pdInsertImage(f);return}
+  const ae=document.activeElement;if(ae&&['INPUT','TEXTAREA'].includes(ae.tagName))return;const t=cd.getData('text/plain');if(t&&t.trim()&&!t.startsWith('SPWB1')){e.preventDefault();pdPasteText(t.replace(/\r\n/g,'\n'))}});
 document.addEventListener('input',e=>{if(e.target.id!=='pdFindQ')return;clearTimeout(PD.findT);const v=e.target.value;PD.findT=setTimeout(()=>pdFindRun(v),220)});
 document.addEventListener('drop',e=>{if(UI.view!=='dokumente'||PD.doc||!e.dataTransfer||!e.dataTransfer.files.length)return;e.preventDefault();document.querySelector('.pd-drop.over')?.classList.remove('over');pdImport(e.dataTransfer.files)});
 window.addEventListener('keydown',e=>{
