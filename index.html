@@ -712,6 +712,48 @@ button.nextup:hover{background:rgb(255 255 255 / .18)}
 .att-add{display:flex;flex-direction:column;gap:1px;padding:9px 10px;border:1.5px dashed var(--line);border-radius:10px;font-weight:600;font-size:.82rem;color:var(--accent);cursor:pointer}
 .att-add small{color:var(--muted);font-weight:400;font-size:.72rem}
 .att-add:hover{border-color:var(--accent);background:var(--accent-soft)}
+/* ---------- Datumsauswahl ---------- */
+.dp{position:relative;display:inline-flex;align-items:center;min-width:0}
+.field .dp{display:flex;width:100%}
+.dp .dp-txt{width:100%;padding-right:40px;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.dp-compact{width:9.4rem;flex:none}
+.dp-btn{position:absolute;right:3px;top:50%;transform:translateY(-50%);width:34px;height:34px;display:grid;place-items:center;border-radius:9px;color:var(--muted)}
+.dp-btn:hover{color:var(--accent);background:var(--accent-soft)}
+.dp-compact .dp-btn{width:30px;height:30px}
+.dp-txt.dp-bad,.field .dp-txt.dp-bad{border-color:#dc2626;box-shadow:0 0 0 4px rgb(220 38 38 / .14)}
+.dp-pop{position:fixed;z-index:95;width:320px;padding:12px;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 60px -18px rgb(0 0 0 / .45);user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.dp-pop[hidden],.dp-scrim[hidden]{display:none}
+.dp-scrim{position:fixed;inset:0;z-index:94;background:rgb(12 10 30 / .35)}
+.dp-head{display:flex;align-items:center;gap:4px;margin-bottom:8px}
+.dp-title{flex:1;font-weight:700;padding:7px 8px;border-radius:9px;text-align:center}
+.dp-nav{width:36px;height:36px;border-radius:10px;font-size:1.35rem;line-height:1;color:var(--muted)}
+.dp-title:hover,.dp-nav:hover{background:var(--sunken);color:var(--fg)}
+.dp-grid{display:grid;grid-template-columns:22px repeat(7,1fr);gap:2px;align-items:center}
+.dp-wd,.dp-kw{font-size:.68rem;font-weight:600;color:var(--muted);text-align:center;padding:2px 0 4px}
+.dp-kw{opacity:.7;font-variant-numeric:tabular-nums}
+.dp-day{position:relative;display:grid;place-items:center;text-align:center;height:36px;border-radius:10px;font-variant-numeric:tabular-nums;font-size:.9rem}
+.dp-day:hover{background:var(--sunken)}
+.dp-day.we{color:var(--muted)}
+.dp-day.out{opacity:.38}
+.dp-day.today{color:var(--accent);font-weight:700;box-shadow:inset 0 0 0 1.5px var(--accent)}
+.dp-day.sel{background:var(--accent);color:var(--accent-fg);font-weight:700;box-shadow:none;opacity:1}
+.dp-day i{position:absolute;left:50%;bottom:4px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--accent)}
+.dp-day.sel i{background:var(--accent-fg)}
+.dp-months{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.dp-months button{display:grid;place-items:center;height:44px;border-radius:11px;font-weight:600}
+.dp-months button:hover{background:var(--sunken)}
+.dp-months .today{color:var(--accent)}
+.dp-months .sel{background:var(--accent);color:var(--accent-fg)}
+.dp-foot{display:flex;gap:5px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.dp-foot button{padding:6px 9px;white-space:nowrap;border-radius:99px;background:var(--accent-soft);color:var(--accent);font-size:.8rem;font-weight:600}
+.dp-foot .dp-clear{margin-left:auto;background:none;color:var(--muted)}
+.dp-foot .dp-clear:hover{color:#dc2626}
+.dp-pop.sheet-mode{left:0;right:0;bottom:0;top:auto;width:auto;border-radius:24px 24px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom,0px))}
+.dp-pop.sheet-mode .dp-day{height:44px;font-size:1rem}
+.dp-pop.sheet-mode .dp-nav{width:44px;height:44px}
+.dp-pop.sheet-mode .dp-foot button{padding:9px 14px;font-size:.88rem}
+@media (pointer:coarse){.dp-btn{width:40px;height:40px;right:0}.dp .dp-txt{padding-right:44px}.dp-day{height:40px}}
+@media (prefers-reduced-motion:no-preference){.dp-pop:not([hidden]){animation:dpIn .14s ease-out}.dp-pop.sheet-mode:not([hidden]){animation:dpUp .2s ease-out}@keyframes dpIn{from{opacity:0;transform:translateY(-4px)}}@keyframes dpUp{from{transform:translateY(100%)}}}
 </style>
 
 <div class="app" lang="de">
@@ -1231,7 +1273,7 @@ function editorHtml(n){
     ${live?classBar(n):''}
     <div class="ed-top"><button class="btn ghost small back" data-act="close-note">← Liste</button>
       <select class="inp" id="ne-module" aria-label="Modul"><option value="">Kein Modul</option>${S.modules.map(m=>`<option value="${m.id}"${n.moduleId===m.id?' selected':''}>${esc(mlabel(m))}</option>`).join('')}</select>
-      <input class="inp num" id="ne-date" type="date" value="${esc(n.date||'')}" aria-label="Datum">
+      ${dateField('ne-date','',n.date||'',{cls:'inp',compact:1,label:'Datum'})}
       <div class="seg" role="group" aria-label="Ansicht"><button data-act="npane" data-m="text" aria-pressed="${pane==='text'}">Text</button><button data-act="npane" data-m="split" aria-pressed="${pane==='split'}">Beides</button><button data-act="npane" data-m="board" aria-pressed="${pane==='board'}">Whiteboard</button></div>
       ${pane!=='board'?`<div class="seg" role="group" aria-label="Modus"><button data-act="nmode" data-m="edit" aria-pressed="${!read}">Schreiben</button><button data-act="nmode" data-m="read" aria-pressed="${read}">Lesen</button></div>`:''}
       <span class="ed-status" id="ne-status">Gespeichert</span>
@@ -2139,6 +2181,144 @@ document.addEventListener('change',async e=>{
   }
 });
 
+/* ---------- Datumsauswahl (TT.MM.JJJJ, Kalender ab Montag) ---------- */
+// Gespeichert wird weiterhin ISO (JJJJ-MM-TT) im versteckten Feld mit der bisherigen id/name; sichtbar ist TT.MM.JJJJ.
+const MONTHS=['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const isoWeek=d=>{const x=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()+3-((d.getDay()+6)%7)));const y=new Date(Date.UTC(x.getUTCFullYear(),0,4));return 1+Math.round(((x-y)/864e5-3+((y.getUTCDay()+6)%7))/7)};
+function parseDate(s){ // '' = leer, null = ungültig, sonst ISO
+  s=String(s||'').trim().toLowerCase();if(!s)return '';
+  const t=new Date();t.setHours(12,0,0,0);
+  const w={heute:0,morgen:1,'übermorgen':2,gestern:-1,vorgestern:-2};if(s in w)return iso(addDays(t,w[s]));
+  let m=s.match(/^([+-])\s*(\d{1,3})\s*([tw]?)$/);if(m)return iso(addDays(t,(m[1]==='-'?-1:1)*Number(m[2])*(m[3]==='w'?7:1)));
+  let d,mo,y;
+  if((m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/)))[y,mo,d]=[m[1],m[2],m[3]];
+  else if((m=s.match(/^(\d{2})(\d{2})(\d{2}|\d{4})?$/)))[d,mo,y]=[m[1],m[2],m[3]];
+  else if((m=s.match(/^(\d{1,2})\s*[.,/\- ]\s*(\d{1,2})\s*(?:[.,/\- ]\s*(\d{2}|\d{4})?)?\s*\.?$/)))[d,mo,y]=[m[1],m[2],m[3]];
+  else return null;
+  d=Number(d);mo=Number(mo);y=y==null||y===''?t.getFullYear():Number(y);if(y<100)y+=2000;
+  const x=new Date(y,mo-1,d);return x.getFullYear()===y&&x.getMonth()===mo-1&&x.getDate()===d&&y>=1900&&y<=2200?iso(x):null;
+}
+const DP_ICON='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01" stroke-width="2.4"/></svg>';
+function dateField(id,name,val,o={}){
+  return `<span class="dp${o.compact?' dp-compact':''}"><input type="text" id="${id}-t" class="dp-txt${o.cls?' '+o.cls:''}" value="${esc(fmtDate(val))}" placeholder="TT.MM.JJJJ" inputmode="decimal" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="${esc(o.label||'Datum')} (TT.MM.JJJJ)" data-dp-for="${id}"><input type="hidden" id="${id}"${name?` name="${name}"`:''} value="${esc(val||'')}"><button type="button" class="dp-btn" data-dp-open="${id}" aria-label="Kalender öffnen" aria-haspopup="dialog" tabindex="-1">${DP_ICON}</button></span>`;
+}
+const DP={id:null,el:null,scrim:null,view:null,focus:null,mode:'days',swallow:false};
+const dpTxt=id=>document.getElementById(id+'-t');
+function dpSet(id,v){ // v: ISO oder ''
+  const h=document.getElementById(id),t=dpTxt(id);if(!h)return;
+  if(t){t.value=fmtDate(v);t.setCustomValidity('');t.classList.remove('dp-bad')}
+  if(h.value!==v){h.value=v;h.dispatchEvent(new Event('change',{bubbles:true}))}
+}
+function dpCommit(t){ // Getipptes übernehmen; false = ungültig
+  const id=t.dataset.dpFor,v=parseDate(t.value);
+  if(v===null){t.setCustomValidity('Bitte ein gültiges Datum als TT.MM.JJJJ eingeben, z.B. 24.12.2026.');t.classList.add('dp-bad');return false}
+  dpSet(id,v);return true;
+}
+const dpSheetMode=()=>window.matchMedia('(max-width:760px)').matches;
+function dpOpen(id,focusGrid){
+  const h=document.getElementById(id);if(!h)return;
+  if(!DP.el){DP.el=document.createElement('div');DP.el.className='dp-pop';DP.el.setAttribute('role','dialog');DP.el.setAttribute('aria-label','Datum wählen');document.body.appendChild(DP.el);
+    DP.el.addEventListener('pointerdown',e=>{if(!e.target.closest('button'))e.preventDefault()});
+    DP.el.addEventListener('mousedown',e=>{if(matchMedia('(pointer:fine)').matches)e.preventDefault()});
+    DP.el.addEventListener('click',dpClick);DP.el.addEventListener('keydown',dpKey);
+    DP.scrim=document.createElement('div');DP.scrim.className='dp-scrim';DP.scrim.hidden=true;DP.scrim.addEventListener('click',()=>dpClose(false));document.body.appendChild(DP.scrim)}
+  const t=dpTxt(id);const v=h.value||(t&&parseDate(t.value))||today();
+  DP.id=id;DP.focus=v;DP.view=v.slice(0,7);DP.mode='days';
+  dpRender();DP.el.hidden=false;dpPlace();
+  if(focusGrid)DP.el.querySelector('.dp-day[tabindex="0"]')?.focus({preventScroll:true});
+}
+function dpClose(back){
+  if(!DP.el||DP.el.hidden)return;const id=DP.id;const inside=DP.el.contains(document.activeElement);
+  DP.el.hidden=true;DP.scrim.hidden=true;DP.id=null;document.body.classList.remove('dp-lock');
+  if(inside&&back!==false){const b=document.querySelector(`[data-dp-open="${id}"]`);(matchMedia('(pointer:fine)').matches?dpTxt(id):b)?.focus({preventScroll:true})}
+}
+function dpRender(){
+  const h=document.getElementById(DP.id);if(!h){dpClose(false);return}
+  const sel=h.value,td=today();let [y,m]=DP.view.split('-').map(Number);
+  const head=(lbl,pa,na)=>`<div class="dp-head"><button type="button" class="dp-nav" data-dp="prev" aria-label="${pa}">‹</button><button type="button" class="dp-title" data-dp="mode" aria-live="polite">${lbl}</button><button type="button" class="dp-nav" data-dp="next" aria-label="${na}">›</button></div>`;
+  let body;
+  if(DP.mode==='months'){
+    body=head(String(y),'Vorheriges Jahr','Nächstes Jahr')+`<div class="dp-months">${MONTHS.map((n,i)=>{const k=y+'-'+String(i+1).padStart(2,'0');return `<button type="button" data-dp-m="${k}" class="${k===DP.view?'sel':''}${k===td.slice(0,7)?' today':''}">${n.slice(0,3)}</button>`}).join('')}</div>`;
+  }else{
+    const first=new Date(y,m-1,1);const start=addDays(first,-(dow(first)-1));
+    const due={};for(const t of S.tasks)if(t.due&&isOpen(t))due[t.due]=(due[t.due]||0)+1;
+    let g='<span class="dp-kw" aria-hidden="true">KW</span>'+WD.map(w=>`<span class="dp-wd">${w}</span>`).join('');
+    for(let r=0;r<6;r++){const ws=addDays(start,r*7);
+      g+=`<span class="dp-kw">${isoWeek(ws)}</span>`;
+      for(let c=0;c<7;c++){const d=addDays(ws,c),k=iso(d),n=due[k]||0;
+        const cls=['dp-day',d.getMonth()!==m-1?'out':'',k===td?'today':'',k===sel?'sel':'',c>4?'we':''].filter(Boolean).join(' ');
+        g+=`<button type="button" class="${cls}" data-d="${k}" tabindex="${k===DP.focus?0:-1}" aria-label="${WDL[c]}, ${d.getDate()}. ${MONTHS[d.getMonth()]} ${d.getFullYear()}${n?`, ${n} ${n===1?'Auftrag':'Aufträge'} fällig`:''}"${k===sel?' aria-pressed="true"':''}>${d.getDate()}${n?'<i></i>':''}</button>`}}
+    body=head(`${MONTHS[m-1]} ${y}`,'Vorheriger Monat','Nächster Monat')+`<div class="dp-grid" role="grid">${g}</div>`;
+  }
+  DP.el.innerHTML=body+`<div class="dp-foot"><button type="button" data-dp="0">Heute</button><button type="button" data-dp="1">Morgen</button><button type="button" data-dp="7">+1 Woche</button>${sel?'<button type="button" class="dp-clear" data-dp="clear">Entfernen</button>':''}</div>`;
+}
+function dpPlace(){
+  if(!DP.el||DP.el.hidden)return;const p=DP.el;
+  if(dpSheetMode()){p.classList.add('sheet-mode');p.style.cssText='';DP.scrim.hidden=false;return}
+  p.classList.remove('sheet-mode');DP.scrim.hidden=true;
+  const a=document.getElementById(DP.id)?.closest('.dp');if(!a){dpClose(false);return}
+  const r=a.getBoundingClientRect(),vh=window.visualViewport?.height||innerHeight,pw=p.offsetWidth,ph=p.offsetHeight;
+  let top=r.bottom+6;if(top+ph>vh-8&&r.top-ph-6>8)top=r.top-ph-6;
+  const left=Math.max(8,Math.min(r.left,innerWidth-pw-8));p.style.cssText=`top:${Math.max(8,top)}px;left:${left}px`;
+}
+function dpPick(k){dpSet(DP.id,k);dpClose()}
+function dpClick(e){
+  const b=e.target.closest('button');if(!b)return;e.stopPropagation();
+  if(b.dataset.d){dpPick(b.dataset.d);return}
+  if(b.dataset.dpM){DP.view=b.dataset.dpM;DP.focus=DP.view+'-01';DP.mode='days';dpRender();dpPlace();return}
+  const a=b.dataset.dp;let [y,m]=DP.view.split('-').map(Number);
+  if(a==='prev'||a==='next'){const s=a==='prev'?-1:1;if(DP.mode==='months')y+=s;else{m+=s;if(m<1){m=12;y--}if(m>12){m=1;y++}}
+    DP.view=y+'-'+String(m).padStart(2,'0');DP.focus=DP.view+'-01';dpRender();dpPlace();return}
+  if(a==='mode'){DP.mode=DP.mode==='days'?'months':'days';dpRender();dpPlace();return}
+  if(a==='clear'){dpPick('');return}
+  if(a!=null&&/^\d+$/.test(a))dpPick(iso(addDays(new Date(),Number(a))));
+}
+function dpKey(e){
+  const b=e.target.closest('.dp-day');if(!b)return;
+  const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[e.key];let d=parse(b.dataset.d);
+  if(step)d=addDays(d,step);else if(e.key==='PageUp'||e.key==='PageDown'){d.setMonth(d.getMonth()+(e.key==='PageUp'?-1:1))}
+  else if(e.key==='Home')d=addDays(d,-(dow(d)-1));else if(e.key==='End')d=addDays(d,7-dow(d));else return;
+  e.preventDefault();DP.focus=iso(d);DP.view=DP.focus.slice(0,7);dpRender();DP.el.querySelector(`[data-d="${DP.focus}"]`)?.focus();
+}
+document.addEventListener('click',e=>{
+  if(DP.swallow){DP.swallow=false;if(e.target.id==='sheet'){e.stopImmediatePropagation();return}}
+  const b=e.target.closest('[data-dp-open]');if(!b)return;e.stopImmediatePropagation();
+  if(DP.id===b.dataset.dpOpen&&!DP.el.hidden){dpClose();return}
+  const id=b.dataset.dpOpen,t=dpTxt(id),fine=matchMedia('(pointer:fine)').matches;if(t&&t.value)dpCommit(t);dpOpen(id,!fine||e.detail===0);if(fine&&e.detail!==0)t?.focus({preventScroll:true});
+},true);
+document.addEventListener('pointerdown',e=>{
+  if(!DP.el||DP.el.hidden||DP.el.contains(e.target)||e.target===DP.scrim)return;
+  const own=e.target.closest('.dp');if(own&&own.querySelector(`[id="${DP.id}"]`))return;
+  DP.swallow=true;setTimeout(()=>DP.swallow=false,600);dpClose(false);
+},true);
+document.addEventListener('focusin',e=>{const t=e.target;
+  if(t.classList&&t.classList.contains('dp-txt')&&matchMedia('(pointer:fine)').matches&&DP.id!==t.dataset.dpFor)dpOpen(t.dataset.dpFor,false);
+});
+document.addEventListener('focusout',e=>{const t=e.target;if(!t.classList||!t.classList.contains('dp-txt'))return;
+  if(t.value.trim()||document.getElementById(t.dataset.dpFor)?.value)dpCommit(t);
+  setTimeout(()=>{if(DP.id===t.dataset.dpFor&&document.activeElement!==t&&!(DP.el&&DP.el.contains(document.activeElement)))dpClose(false)},0);
+});
+document.addEventListener('mousedown',e=>{if(e.target.closest('[data-dp-open]')&&matchMedia('(pointer:fine)').matches)e.preventDefault()},true);
+document.addEventListener('input',e=>{const t=e.target;if(!t.classList||!t.classList.contains('dp-txt'))return;
+  t.classList.remove('dp-bad');t.setCustomValidity('');
+  if(e.inputType==='insertText'&&/^\d{2}$|^\d{1,2}\.\d{2}$/.test(t.value))t.value+='.';
+  const v=parseDate(t.value);if(v&&DP.id===t.dataset.dpFor&&!DP.el.hidden){DP.focus=v;DP.view=v.slice(0,7);DP.mode='days';dpRender();dpPlace()}
+});
+document.addEventListener('keydown',e=>{
+  const t=e.target;const open=DP.el&&!DP.el.hidden;
+  if(open&&e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();dpClose();return}
+  if(!t.classList||!t.classList.contains('dp-txt'))return;
+  if(e.key==='Enter'){if(!dpCommit(t)){e.preventDefault();e.stopImmediatePropagation();t.reportValidity()}else if(open)dpClose(false);return}
+  if(e.key==='ArrowDown'&&(e.altKey||open)){e.preventDefault();e.stopImmediatePropagation();if(!open)dpOpen(t.dataset.dpFor,true);else DP.el.querySelector('.dp-day[tabindex="0"]')?.focus()}
+  if((e.key==='ArrowUp'||e.key==='ArrowDown')&&!open&&!e.altKey&&parseDate(t.value)){e.preventDefault();const v=iso(addDays(parse(parseDate(t.value)),e.key==='ArrowUp'?1:-1));dpSet(t.dataset.dpFor,v)}
+},true);
+document.addEventListener('submit',e=>{ // vor dem Speichern alle Datumsfelder übernehmen
+  const bad=[...e.target.querySelectorAll('.dp-txt')].filter(t=>!dpCommit(t));
+  if(bad.length){e.preventDefault();e.stopImmediatePropagation();bad[0].reportValidity();bad[0].focus()}
+},true);
+window.addEventListener('resize',dpPlace);window.visualViewport?.addEventListener('resize',dpPlace);
+document.addEventListener('scroll',e=>{if(DP.el&&!DP.el.hidden&&!DP.el.contains(e.target))dpPlace()},true);
+
 /* ---------- Formulare ---------- */
 const KINDS=['Auftrag','Prüfung','Präsentation','Projektarbeit','Lektüre','Sonstiges'];
 const modOpts=(sel,req)=>`${req?'':'<option value="">Kein Modul</option>'}${activeMods().concat(S.modules.filter(m=>m.archived&&m.id===sel)).map(m=>`<option value="${m.id}"${sel===m.id?' selected':''}>${esc(m.code?m.code+' – '+m.name:m.name)}</option>`).join('')}`;
@@ -2155,14 +2335,14 @@ function formHtml(col,o){
   if(col==='tasks')return `<h2>${o.id?'Auftrag bearbeiten':'Neuer Auftrag'}</h2>
     ${f('title','Titel',`<input id="f-title" name="title" required value="${v('title')}" placeholder="z.B. Fallstudie abgeben">`)}
     <div class="row2">${f('moduleId','Modul',`<select id="f-moduleId" name="moduleId">${modOpts(o.moduleId)}</select>`)}${f('kind','Art',`<select id="f-kind" name="kind">${KINDS.map(k=>`<option${(o.kind||'Auftrag')===k?' selected':''}>${k}</option>`).join('')}</select>`)}</div>
-    <div class="row3">${f('due','Fällig am',`<input id="f-due" name="due" type="date" value="${v('due')}">`)}${f('status','Status',`<select id="f-status" name="status">${[['offen','Offen'],['laufend','In Arbeit'],['erledigt','Erledigt']].map(([k,l])=>`<option value="${k}"${(o.status||'offen')===k?' selected':''}>${l}</option>`).join('')}</select>`)}${f('priority','Priorität',`<select id="f-priority" name="priority">${[['hoch','Hoch'],['normal','Normal'],['tief','Tief']].map(([k,l])=>`<option value="${k}"${(o.priority||'normal')===k?' selected':''}>${l}</option>`).join('')}</select>`)}</div>
+    <div class="row3">${f('due-t','Fällig am',dateField('f-due','due',o.due||'',{label:'Fällig am'}))}${f('status','Status',`<select id="f-status" name="status">${[['offen','Offen'],['laufend','In Arbeit'],['erledigt','Erledigt']].map(([k,l])=>`<option value="${k}"${(o.status||'offen')===k?' selected':''}>${l}</option>`).join('')}</select>`)}${f('priority','Priorität',`<select id="f-priority" name="priority">${[['hoch','Hoch'],['normal','Normal'],['tief','Tief']].map(([k,l])=>`<option value="${k}"${(o.priority||'normal')===k?' selected':''}>${l}</option>`).join('')}</select>`)}</div>
     <div class="field"><span class="lbl">Teilschritte</span><div class="subs" id="subs">${(o.subtasks||[]).map(subRow).join('')}</div><button type="button" class="link" data-act="subadd" style="align-self:flex-start">+ Teilschritt</button></div>
     ${f('details','Details',`<textarea id="f-details" name="details" placeholder="Anforderungen, Umfang, Links…">${v('details')}</textarea>`)}`;
   if(col==='grades')return `<h2>${o.id?'Note bearbeiten':'Neue Note'}</h2>
     ${S.modules.length?'':'<p class="hint">Leg zuerst ein Modul an, damit die Note einem Modul zugeordnet werden kann.</p>'}
     ${f('title','Prüfung',`<input id="f-title" name="title" required value="${v('title')}" placeholder="z.B. Zwischenprüfung">`)}
     ${f('moduleId','Modul',`<select id="f-moduleId" name="moduleId" required>${modOpts(o.moduleId,true)}</select>`)}
-    <div class="row3">${f('value','Note (1–6)',`<input id="f-value" name="value" type="text" required value="${v('value')}" inputmode="decimal" placeholder="4.5">`)}${f('weight','Gewichtung',`<input id="f-weight" name="weight" type="number" min="0" step="0.25" value="${o.weight??1}">`)}${f('date','Datum',`<input id="f-date" name="date" type="date" value="${o.date||today()}">`)}</div>
+    <div class="row3">${f('value','Note (1–6)',`<input id="f-value" name="value" type="text" required value="${v('value')}" inputmode="decimal" placeholder="4.5">`)}${f('weight','Gewichtung',`<input id="f-weight" name="weight" type="number" min="0" step="0.25" value="${o.weight??1}">`)}${f('date-t','Datum',dateField('f-date','date',o.date||today()))}</div>
     <p class="hint">Gewichtung 1 = normale Prüfung, 2 = zählt doppelt, 0.5 = halb.</p>`;
   if(col==='lessons')return `<h2>${o.id?'Lektion bearbeiten':'Neue Lektion'}</h2>
     ${f('moduleId','Modul',`<select id="f-moduleId" name="moduleId" required>${modOpts(o.moduleId,true)}</select>`)}
@@ -2172,7 +2352,7 @@ function formHtml(col,o){
     ${f('materials','Unterlagen-Link (Moodle, OneNote …)',`<input id="f-materials" name="materials" type="url" value="${v('materials')}" placeholder="https://…">`)}`;
   if(col==='sessions')return `<h2>${o.id?'Lernzeit bearbeiten':'Lernzeit nachtragen'}</h2>
     ${f('moduleId','Modul',`<select id="f-moduleId" name="moduleId">${modOpts(o.moduleId)}</select>`)}
-    <div class="row2">${f('minutes','Minuten',`<input id="f-minutes" name="minutes" type="number" min="1" max="720" required value="${o.minutes??45}">`)}${f('date','Datum',`<input id="f-date" name="date" type="date" value="${o.date||today()}">`)}</div>`;
+    <div class="row2">${f('minutes','Minuten',`<input id="f-minutes" name="minutes" type="number" min="1" max="720" required value="${o.minutes??45}">`)}${f('date-t','Datum',dateField('f-date','date',o.date||today()))}</div>`;
 }
 function openSheet(html,top){const sh=$('#sheet');sh.classList.toggle('top',!!top);$('#sheetCard').innerHTML=html;sh.hidden=false;setTimeout(()=>{const i=$('#sheetCard input:not([type=radio]):not([type=checkbox]):not([hidden]),#sheetCard button');if(i&&window.matchMedia('(min-width:761px)').matches)i.focus()},30)}
 function closeSheet(){$('#sheet').hidden=true;$('#sheetCard').innerHTML=''}
