@@ -759,6 +759,7 @@ body.pd-open .fab,body.pd-open .fs-bar{display:none}
 .pd-sp{flex:1}
 .pd-top .menu{position:relative}
 .pd-top .menu-pop button{display:flex;align-items:center;gap:10px}
+.pd-menu-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 10px;font-size:.84rem}
 .pd-menu-h{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;font-weight:600;color:var(--muted);padding:6px 10px 4px}
 .pd-top summary{list-style:none}
 .pd-top summary::-webkit-details-marker{display:none}
@@ -803,7 +804,7 @@ body.pd-open .fab,body.pd-open .fs-bar{display:none}
 .pd-ink .g-hl{mix-blend-mode:multiply}
 .pd-ink path.sel{filter:drop-shadow(0 0 1.2px rgb(79 70 229 / .9))}
 .pd-selbox,.pd-lasso{fill:rgb(79 70 229 / .06);stroke:#4f46e5;stroke-width:1.3px;stroke-dasharray:5 4}
-.pd-txt{position:absolute;inset:0;pointer-events:none}
+.pd-txt{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .pd-t{position:absolute;pointer-events:auto}
 .pd-view:not(.tool-text) .pd-t{pointer-events:none}
 .pd-t textarea{display:block;width:100%;border:0;background:transparent;resize:none;overflow:hidden;padding:2px;margin:0;font-family:Helvetica,Arial,sans-serif;line-height:1.3;outline:none;border-radius:2px;-webkit-user-select:text;user-select:text}
@@ -2542,7 +2543,8 @@ async function pdImport(files){
     try{await IDB.set(pdKey(id),buf)}catch{toast('Das PDF konnte nicht im Browser gespeichert werden. Ist der Speicher voll?');continue}
     const pages=[];for(let i=1;i<=pdf.numPages;i++){const v=(await pdf.getPage(i)).getViewport({scale:1});pages.push({id:wbUid(),n:i,w:Math.round(v.width*10)/10,h:Math.round(v.height*10)/10})}
     let cover='';try{cover=await pdCoverFrom(pdf,pages[0],[])}catch{}
-    const d={id,title:f.name.replace(/\.pdf$/i,'').slice(0,120),moduleId,file:{name:f.name.slice(0,180),size:f.size,pages:pdf.numPages},pages,cover,createdAt:Date.now(),openedAt:Date.now()};
+    const wide=pages.filter(q=>q.w>q.h).length>pages.length/2;
+    const d={id,title:f.name.replace(/\.pdf$/i,'').slice(0,120),moduleId,layout:wide?LS.get('pdLayout','right'):'normal',file:{name:f.name.slice(0,180),size:f.size,pages:pdf.numPages},pages,cover,createdAt:Date.now(),openedAt:Date.now()};
     pdCacheSet(id,pdf);
     try{await save('pdfs',d,true)}catch{await idbDel(pdKey(id));continue}
     if(!S.pdfs.some(x=>x.id===id))S.pdfs.push(d);last=d;n++;
@@ -2592,6 +2594,31 @@ const pdDefs=`<svg width="0" height="0" style="position:absolute" aria-hidden="t
   <pattern id="pdp-lines" width="10" height="24" patternUnits="userSpaceOnUse"><path d="M0 23.5H10" stroke="#c3cee0" stroke-width=".6"/></pattern>
   <pattern id="pdp-dots" width="${PD_GRID}" height="${PD_GRID}" patternUnits="userSpaceOnUse"><circle cx="${PD_GRID/2}" cy="${PD_GRID/2}" r=".9" fill="#aeb7c6"/></pattern></defs></svg>`;
 const pdBgSvg=p=>p.bg&&p.bg!=='none'?`<rect x="0" y="${p.bg==='lines'?48:0}" width="${p.w}" height="${Math.max(0,p.h-(p.bg==='lines'?48:0))}" fill="url(#pdp-${p.bg})"/>`:'';
+/* Folien mit Notizrand: rechts oder unten neben jeder PDF-Seite ein Punkteraster für Notizen */
+const PD_LAYOUTS=[['normal','Aus'],['right','Rechts'],['below','Unten']];
+function pdMargin(d,p){const l=d&&d.layout;if(!p.n||!l||l==='normal')return {mr:0,mb:0};return l==='right'?{mr:Math.round(p.w*.55),mb:0}:{mr:0,mb:Math.round(p.h*.75)}}
+const pdGridFrom=v=>Math.ceil((v-PD_GRID/2)/PD_GRID)*PD_GRID+PD_GRID/2;
+const pdMarginSvg=p=>p.mr?`<rect x="${p.sw}" y="0" width="${p.mr}" height="${p.h}" fill="url(#pdp-dots)"/><path d="M${p.sw} 0V${p.h}" stroke="#dde2ea" stroke-width=".8"/>`:p.mb?`<rect x="0" y="${p.sh}" width="${p.w}" height="${p.mb}" fill="url(#pdp-dots)"/><path d="M0 ${p.sh}H${p.w}" stroke="#dde2ea" stroke-width=".8"/>`:'';
+function pdSetLayout(l){if(!PD.doc||(PD.doc.layout||'normal')===l)return;const hadMargin=PD.pages.some(p=>p.mr||p.mb);
+  const hidden=hadMargin&&PD.pages.some(p=>(p.mr||p.mb)&&(PD.ink[p.id]||[]).some(it=>{const b=pdItemBox(p,it);return b.x0>=p.sw-2||b.y0>=p.sh-2}));
+  /* Notizen wandern mit: vom rechten Rand in den unteren und umgekehrt */
+  const from=PD.doc.layout||'normal';
+  if((from==='right'&&l==='below')||(from==='below'&&l==='right'))for(const p of PD.pages){if(!p.n)continue;const items=PD.ink[p.id]||[];let ch=false;
+    const nm=pdMargin({layout:l},p);
+    for(const it of items){const b=pdItemBox(p,it);const inM=from==='right'?b.x0>=p.sw-2:b.y0>=p.sh-2;if(!inM)continue;ch=true;const dx=from==='right'?-p.sw+12:p.sw,dy=from==='right'?p.sh:-p.sh+12;
+      if(it.type==='text'){it.x=R2(Math.max(0,it.x+dx));it.y=R2(Math.max(0,it.y+dy));it.w=Math.min(it.w,(l==='right'?nm.mr:p.sw)-24)}else it.pts=it.pts.map((v,i)=>R2(v+(i%2?dy:dx)))}
+    if(ch)pdChanged(p.id)}
+  PD.doc.layout=l;LS.set('pdLayout',l);pdSetSel(null);pdLayout();pdFitWidth(PD.cur);pdThumbs();pdSaveMeta();
+  document.querySelectorAll('.pd-layouts button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===l));
+  if(l==='normal'&&hidden)toast('Notizen im Rand bleiben gespeichert und erscheinen wieder, wenn du den Rand einschaltest.');else if(l!=='normal')toast(l==='right'?'Notizrand rechts neben jeder Folie. Mit Enter tippst du eine Notiz zur aktuellen Folie.':'Notizrand unter jeder Folie. Mit Enter tippst du eine Notiz zur aktuellen Folie.')}
+/* Enter: getippte Notiz im Rand der aktuellen Folie, unter den bisherigen Notizen */
+function pdNoteHere(){const p=PD.pages[PD.cur];if(!p)return;const fs=Math.round(PD_FS[PD.fs]*Math.max(1,p.sw/720));
+  if(!p.mr&&!p.mb){const r=PD.view.getBoundingClientRect();const L=pdToLayout(r.left+r.width/2,r.top+r.height/3);const q=pdPageAt(L.x,L.y)||p;pdAddText(q,Math.max(20,L.x-q.left-120),Math.max(20,L.y-q.top)+fs*.8);return}
+  const items=(PD.ink[p.id]||[]).filter(i=>i.type==='text'&&(p.mr?i.x>=p.sw-1:i.y>=p.sh-1));
+  let y=items.reduce((m,i)=>Math.max(m,pdTextBox(p,i).y1),0);
+  if(p.mr){y=y?y+8:26;pdAddText(p,p.sw+14,Math.min(p.h-30,y)+fs*.8,p.mr-28,fs)}
+  else{y=y?y+8:p.sh+18;pdAddText(p,26,Math.min(p.h-30,y)+fs*.8,p.sw-52,fs)}
+  const pg=p.top*PD.z+PD.vy;const r=PD.view.getBoundingClientRect();if(pg>r.height*.6||pg+p.h*PD.z<0)pdGoto(PD.cur)}
 const pdFingerLabel=()=>PD.finger?'Mit dem Finger schreiben: an':'Mit dem Finger schreiben: aus (nur Pencil)';
 const pdHoldLabel=()=>PD.hold?'Halten = gerade Linie: an':'Halten = gerade Linie: aus';
 function pdToolsHtml(){const t=PD.tool;
@@ -2601,7 +2628,7 @@ function pdToolsHtml(){const t=PD.tool;
   let o='';
   if(t==='pen')o=pens+sizes;
   else if(t==='shape')o=pens+sizes+`<div class="seg">${WB_SHAPES.map(([k,l,p])=>`<button data-act="pd-shape" data-s="${k}" aria-pressed="${PD.shape===k}" title="${l}" aria-label="${l}">${wbIco(p)}</button>`).join('')}</div>`;
-  else if(t==='text')o=pens+`<div class="seg">${PD_FS.map((s,i)=>`<button data-act="pd-fs" data-i="${i}" aria-pressed="${PD.fs===i}" aria-label="Schriftgrösse ${s}" style="font-size:${10+i*2.5}px;font-weight:600">A</button>`).join('')}</div><span class="pd-tip">Auf die Seite tippen</span>`;
+  else if(t==='text')o=pens+`<div class="seg">${PD_FS.map((s,i)=>`<button data-act="pd-fs" data-i="${i}" aria-pressed="${PD.fs===i}" aria-label="Schriftgrösse ${s}" style="font-size:${10+i*2.5}px;font-weight:600">A</button>`).join('')}</div>${PD.doc&&PD.doc.layout&&PD.doc.layout!=='normal'?'<button class="btn ghost small" data-act="pd-note" title="Notiz zur aktuellen Folie tippen (Enter)">+ Notiz zur Folie</button>':'<span class="pd-tip">Auf die Seite tippen</span>'}`;
   else if(t==='hl')o=`<div class="pd-colors">${PD_HL.map((c,i)=>`<button class="sw${PD.hl===i?' on':''}" style="--c:${c}" data-act="pd-hl" data-i="${i}" title="${PD_HL_LABEL[i]}" aria-label="Marker ${PD_HL_LABEL[i]}"></button>`).join('')}</div><div class="seg">${PD_HLW.map((s,i)=>`<button data-act="pd-hlsize" data-i="${i}" aria-pressed="${PD.hlSize===i}" aria-label="Markerbreite ${i+1}"><i class="pd-hlsz" style="--s:${5+i*4}px"></i></button>`).join('')}</div>`;
   else if(t==='erase')o=`<div class="seg"><button data-act="pd-erasemode" data-m="all" aria-pressed="${!PD.eraseHl}">Alles</button><button data-act="pd-erasemode" data-m="hl" aria-pressed="${PD.eraseHl}">Nur Marker</button></div>`;
   else if(t==='lasso')o=`<span class="pd-tip">Einkreisen, dann verschieben, umfärben oder löschen</span>`;
@@ -2619,6 +2646,7 @@ function pdEditorHtml(){const d=PD.doc;
       ${PD_PAPER.map(([k,l])=>`<button data-act="pd-add" data-bg="${k}"><i class="pd-paper pd-bg-${k}"></i>${l}${k==='grid'?' <small class="muted">5 mm, für Mathe</small>':''}</button>`).join('')}</div></details>
     <button class="btn small" data-act="pd-export">Exportieren</button>
     <details class="menu"><summary class="btn icon ghost small" aria-label="Weitere Aktionen">⋯</summary><div class="menu-pop">
+      <div class="wb-menu-row pd-menu-row"><span>Notizrand</span><div class="seg pd-layouts">${PD_LAYOUTS.map(([k,l])=>`<button data-act="pd-layout" data-l="${k}" aria-pressed="${(d.layout||'normal')===k}">${l}</button>`).join('')}</div></div>
       <button data-act="pd-fit">Seitenbreite anzeigen (⌘0)</button>
       <button data-act="pd-export">Als PDF exportieren</button>
       <button data-act="pd-page-menu">Aktuelle Seite …</button>
@@ -2694,10 +2722,11 @@ async function pdClose(silent){
 /* Seiten anordnen: alle Seiten untereinander, in PDF-Punkten */
 function pdLayout(){
   const keep={};for(const p of PD.pages)if(p.cv)keep[p.id]={cv:p.cv,scale:p.scale,n:p.n};
-  let W=0;for(const p of PD.doc.pages)W=Math.max(W,p.w);
-  PD._pgShown=0;let y=PD_GAP;PD.pages=PD.doc.pages.map(p=>{const o={...p,left:(W-p.w)/2,top:y,cv:null,scale:0,el:null};y+=p.h+PD_GAP;return o});PD.W=W;PD.H=y;
+  const full=PD.doc.pages.map(p=>{const m=pdMargin(PD.doc,p);return {...p,sw:p.w,sh:p.h,mr:m.mr,mb:m.mb,w:p.w+m.mr,h:p.h+m.mb}});
+  let W=0;for(const p of full)W=Math.max(W,p.w);
+  PD._pgShown=0;let y=PD_GAP;PD.pages=full.map(p=>{const o={...p,left:(W-p.w)/2,top:y,cv:null,scale:0,el:null};y+=p.h+PD_GAP;return o});PD.W=W;PD.H=y;
   const st=$('#pdStack');st.style.width=W+'px';st.style.height=y+'px';
-  st.innerHTML=PD.pages.map(p=>`<div class="pd-page${p.n?'':' blank'}${p.n&&PD.missing?' missing':''}" data-pid="${p.id}"${p.n?` data-n="${p.n}" data-miss="PDF-Seite ${p.n}"`:''} style="left:${p.left}px;top:${p.top}px;width:${p.w}px;height:${p.h}px"><svg class="pd-ink" viewBox="0 0 ${p.w} ${p.h}" preserveAspectRatio="none">${p.n?'':pdBgSvg(p)}<g class="g-hl"></g><g class="g-pen"></g><g class="g-ui"></g></svg><div class="pd-txt"></div></div>`).join('');
+  st.innerHTML=PD.pages.map(p=>`<div class="pd-page${p.n?'':' blank'}${p.n&&PD.missing?' missing':''}" data-pid="${p.id}"${p.n?` data-n="${p.n}" data-miss="PDF-Seite ${p.n}"`:''} style="left:${p.left}px;top:${p.top}px;width:${p.w}px;height:${p.h}px"><svg class="pd-ink" viewBox="0 0 ${p.w} ${p.h}" preserveAspectRatio="none">${p.n?pdMarginSvg(p):pdBgSvg(p)}<g class="g-hl"></g><g class="g-pen"></g><g class="g-ui"></g></svg><div class="pd-txt"></div></div>`).join('');
   for(const p of PD.pages){p.el=st.querySelector(`.pd-page[data-pid="${p.id}"]`);const k=keep[p.id];if(k&&k.n===p.n){p.el.prepend(k.cv);p.cv=k.cv;p.scale=k.scale}pdRenderInk(p.id,true)}
   for(const id in keep)if(!pdPage(id)||!pdPage(id).cv){keep[id].cv.width=keep[id].cv.height=0}
   pdSelDraw();
@@ -2725,11 +2754,11 @@ function pdCurPage(){const r=PD.view.getBoundingClientRect();const cy=(r.height*
 function pdVisible(){const r=PD.view.getBoundingClientRect();const y0=-PD.vy/PD.z,y1=(r.height-PD.vy)/PD.z,m=r.height/PD.z;
   for(const p of PD.pages){p.vis=p.top+p.h>=y0-m*.5&&p.top<=y1+m*.5;const near=p.top+p.h>=y0-m*2.5&&p.top<=y1+m*2.5;if(!near&&p.cv){p.cv.remove();p.cv.width=p.cv.height=0;p.cv=null;p.scale=0}}
   clearTimeout(PD.renderT);PD.renderT=setTimeout(pdQueueRender,PD.act&&PD.act.kind==='pinch'?350:140)}
-function pdTargetScale(p){const dpr=Math.min(3,window.devicePixelRatio||1);return Math.min(PD.z*dpr,Math.sqrt(1e7/(p.w*p.h)))}
+function pdTargetScale(p){const dpr=Math.min(3,window.devicePixelRatio||1);return Math.min(PD.z*dpr,Math.sqrt(1e7/(p.sw*p.sh)))}
 function pdQueueRender(){if(!PD.pdf||!PD.doc)return;const cur=PD.cur;
   PD.queue=PD.pages.filter(p=>p.n&&p.vis&&(!p.scale||Math.abs(p.scale-pdTargetScale(p))/pdTargetScale(p)>.18)).sort((a,b)=>Math.abs(PD.pages.indexOf(a)-cur)-Math.abs(PD.pages.indexOf(b)-cur));pdPump()}
 async function pdPump(){if(PD.busy)return;const p=PD.queue.shift();if(!p)return;PD.busy=true;const doc=PD.doc,pdf=PD.pdf;
-  try{const s=pdTargetScale(p);const pg=await pdf.getPage(p.n);const vp=pg.getViewport({scale:s});const c=document.createElement('canvas');c.className='pd-cv';c.width=Math.ceil(vp.width);c.height=Math.ceil(vp.height);
+  try{const s=pdTargetScale(p);const pg=await pdf.getPage(p.n);const vp=pg.getViewport({scale:s});const c=document.createElement('canvas');c.className='pd-cv';c.style.width=p.sw+'px';c.style.height=p.sh+'px';c.width=Math.ceil(vp.width);c.height=Math.ceil(vp.height);
     const x=c.getContext('2d',{alpha:false});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:vp}).promise;
     if(PD.doc===doc&&p.el&&p.el.isConnected&&p.vis){const old=p.cv;p.el.prepend(c);p.cv=c;p.scale=s;if(old){old.remove();old.width=old.height=0}}else{c.width=c.height=0}
   }catch{}
@@ -2820,7 +2849,7 @@ async function pdPageOp(op,i,d){const pages=PD.doc.pages;const p=pages[i];if(!p)
 
 /* Seitenübersicht */
 function pdThumbs(){const side=$('#pdSide');if(!side||!PD.doc)return;
-  side.innerHTML=`<div class="pd-side-h"><b>Seiten</b><span class="num muted">${PD.pages.length}</span></div>`+PD.pages.map((p,i)=>`<div class="pd-th${i===PD.cur?' on':''}" data-i="${i}" data-pid="${p.id}"><button class="pd-th-pg" data-act="pd-goto" data-i="${i}" aria-label="Zu Seite ${i+1}" style="aspect-ratio:${p.w}/${p.h}">${p.n?'<img alt="" hidden>':`<svg viewBox="0 0 ${p.w} ${p.h}" preserveAspectRatio="none">${pdBgSvg(p)}</svg>`}<svg class="pd-th-ink" viewBox="0 0 ${p.w} ${p.h}" preserveAspectRatio="none"></svg></button><span>${i+1}</span><button class="pd-th-m" data-act="pd-page-menu" data-i="${i}" aria-label="Seite ${i+1}: Aktionen">⋯</button></div>`).join('')
+  side.innerHTML=`<div class="pd-side-h"><b>Seiten</b><span class="num muted">${PD.pages.length}</span></div>`+PD.pages.map((p,i)=>`<div class="pd-th${i===PD.cur?' on':''}" data-i="${i}" data-pid="${p.id}"><button class="pd-th-pg" data-act="pd-goto" data-i="${i}" aria-label="Zu Seite ${i+1}" style="aspect-ratio:${p.w}/${p.h}">${p.n?`${p.mr||p.mb?`<svg viewBox="0 0 ${p.w} ${p.h}" preserveAspectRatio="none">${pdMarginSvg(p)}</svg>`:''}<img alt="" hidden style="width:${p.sw/p.w*100}%;height:${p.sh/p.h*100}%">`:`<svg viewBox="0 0 ${p.w} ${p.h}" preserveAspectRatio="none">${pdBgSvg(p)}</svg>`}<svg class="pd-th-ink" viewBox="0 0 ${p.w} ${p.h}" preserveAspectRatio="none"></svg></button><span>${i+1}</span><button class="pd-th-m" data-act="pd-page-menu" data-i="${i}" aria-label="Seite ${i+1}: Aktionen">⋯</button></div>`).join('')
     +`<button class="pd-th-add" data-act="pd-add" data-bg="${LS.get('pdPaper','grid')}" data-at="${PD.pages.length}">+ Leere Seite am Ende</button>`;
   for(const p of PD.pages)pdThumbInk(p.id);
   if(PD.io)PD.io.disconnect();
@@ -2833,7 +2862,7 @@ let pdThumbChain=Promise.resolve();
 function pdThumbImg(pid){const p=pdPage(pid);if(!p||!p.n)return;const set=u=>{const im=document.querySelector(`#pdSide .pd-th[data-pid="${pid}"] img`);if(im){im.src=u;im.hidden=false}};
   if(PD.thumbImg.has(p.n)){set(PD.thumbImg.get(p.n));return}
   const doc=PD.doc;pdThumbChain=pdThumbChain.then(async()=>{if(PD.doc!==doc||!PD.pdf)return;if(PD.thumbImg.has(p.n)){set(PD.thumbImg.get(p.n));return}
-    try{const pg=await PD.pdf.getPage(p.n);const k=260/p.w;const vp=pg.getViewport({scale:k});const c=document.createElement('canvas');c.width=Math.ceil(vp.width);c.height=Math.ceil(vp.height);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+    try{const pg=await PD.pdf.getPage(p.n);const k=260/p.sw;const vp=pg.getViewport({scale:k});const c=document.createElement('canvas');c.width=Math.ceil(vp.width);c.height=Math.ceil(vp.height);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
       await pg.render({canvasContext:x,viewport:vp}).promise;const u=c.toDataURL('image/jpeg',.7);c.width=c.height=0;PD.thumbImg.set(p.n,u);if(PD.doc===doc)set(u)}catch{}});}
 
 /* Bedienung: Pencil schreibt, Finger blättert und zoomt (wie im Whiteboard) */
@@ -2862,7 +2891,7 @@ function pdMomentum(act){const h=act.hist;if(h.length<2)return;const a=h[0],b=h[
   let vx=(b[0]-a[0])/dt*16,vy=(b[1]-a[1])/dt*16;if(Math.hypot(vx,vy)<3)return;
   const step=()=>{vx*=.94;vy*=.94;PD.vx+=vx;PD.vy+=vy;pdApply();if(Math.hypot(vx,vy)>.4&&PD.doc)PD.mom=requestAnimationFrame(step);else{PD.mom=0;pdQueueRender()}};PD.mom=requestAnimationFrame(step)}
 function pdStopMom(){if(PD.mom){cancelAnimationFrame(PD.mom);PD.mom=0}}
-function pdAddText(p,x,y){const items=PD.ink[p.id]||(PD.ink[p.id]=[]);const fs=PD_FS[PD.fs];const w=Math.max(80,Math.min(320,p.w-x-6));
+function pdAddText(p,x,y,ww,fsz){const items=PD.ink[p.id]||(PD.ink[p.id]=[]);const fs=fsz||Math.round(PD_FS[PD.fs]*(p.mr&&x>=p.sw||p.mb&&y>=p.sh?Math.max(1,p.sw/720):1));const w=ww||Math.max(80,Math.min(p.mr&&x>=p.sw?p.w-x-12:320,p.w-x-6));
   PD.txtSnap={pid:p.id,json:JSON.stringify(items)};const it={id:wbUid(),type:'text',x:R2(Math.min(x,p.w-w)),y:R2(Math.max(0,y-fs*.8)),w,fs,c:PD.color,text:''};items.push(it);
   pdRenderInk(p.id,true);const ta=p.el.querySelector(`.pd-t[data-id="${it.id}"] textarea`);if(ta)ta.focus({preventScroll:true})}
 
@@ -2970,11 +2999,13 @@ function pdHelp(){openSheet(`<div class="pad"><h2>PDFs: Gesten und Kürzel</h2><
   <li>Mit zwei Fingern tippen = rückgängig, mit drei Fingern tippen = wiederholen.</li>
   <li>Fast gerade Linie ziehen und am Ende kurz halten: wird zur geraden Linie (Bruchstrich, Unterstreichen).</li>
   <li>«+ Seite» fügt nach der aktuellen Seite ein kariertes Blatt für deine Lösungen ein. In der Seitenübersicht (Seitenzahl oben antippen) verschiebst und löschst du Seiten.</li>
-  <li>Lasso: Geschriebenes einkreisen, dann mit dem Finger oder Pencil verschieben, umfärben oder löschen.</li></ul>
+  <li>Lasso: Geschriebenes einkreisen, dann mit dem Finger oder Pencil verschieben, umfärben oder löschen.</li>
+  <li>Folien: Unter ⋯ → Notizrand bekommt jede Folie rechts oder unten ein Punkteraster für deine Notizen. Querformat-PDFs bekommen ihn automatisch.</li></ul>
   <h3>Mac</h3><ul>
   <li><b>P</b> Stift · <b>M</b> Marker · <b>E</b> Radierer · <b>L</b> Lasso · <b>F</b> Form · <b>T</b> Text</li>
   <li><b>⌘Z</b> / <b>⇧⌘Z</b> rückgängig/wiederholen · <b>⌘0</b> Seitenbreite · <b>⌘+</b> / <b>⌘−</b> zoomen · <b>Entf</b> löscht die Auswahl · <b>⌘D</b> dupliziert sie</li>
-  <li>Trackpad oder Mausrad blättert, mit ⌘ oder Zwei-Finger-Zoom vergrössern · <b>Bild ↑/↓</b> eine Seite weiter · <b>Esc</b> zurück zu den PDFs</li></ul>
+  <li>Trackpad oder Mausrad blättert, mit ⌘ oder Zwei-Finger-Zoom vergrössern · <b>Bild ↑/↓</b> eine Seite weiter · <b>Esc</b> zurück zu den PDFs</li>
+  <li><b>Enter</b> tippt eine Notiz zur aktuellen Folie in den Rand, die nächste kommt jeweils darunter. <b>Esc</b> beendet das Tippen.</li></ul>
   </div><div class="form-actions"><span></span><button class="btn" data-act="close">Alles klar</button></div></div>`)}
 
 /* ---------- Export als PDF (Original-Seiten bleiben Vektor, Handschrift wird darübergelegt) ---------- */
@@ -2991,10 +3022,16 @@ async function pdBuild(d,ink){
     pjs=PD_CACHE.get(d.id);if(!pjs){try{pjs=await (await loadPdfJs()).getDocument({data:new Uint8Array(buf.slice(0))}).promise;pdCacheSet(d.id,pjs)}catch{toast('Dieses PDF lässt sich nicht exportieren.');return null}}}
   const out=await L.PDFDocument.create();out.setTitle(d.title||'Dokument');out.setCreator('Studienplaner HF');
   const font=await out.embedFont(L.StandardFonts.Helvetica);
-  const idx=d.pages.filter(p=>p.n).map(p=>Math.min(p.n,src?src.getPageCount():1)-1);
+  const hasM=pg=>{const m=pdMargin(d,pg);return !!(m.mr||m.mb)};
+  const idx=d.pages.filter(p=>p.n&&!hasM(p)).map(p=>Math.min(p.n,src?src.getPageCount():1)-1);
   const copied=src&&idx.length?await out.copyPages(src,idx):[];let ci=0;
   for(const pg of d.pages){let page,map;
-    if(pg.n&&src){page=out.addPage(copied[ci++]);const vp=(await pjs.getPage(pg.n)).getViewport({scale:1});map=(x,y)=>vp.convertToPdfPoint(x,y)}
+    const {mr,mb}=pdMargin(d,pg);
+    if(pg.n&&src&&(mr||mb)){const sp=src.getPage(Math.min(pg.n,src.getPageCount())-1);const emb=await out.embedPage(sp);const rot=((sp.getRotation().angle%360)+360)%360;const W=pg.w+mr,H=pg.h+mb;page=out.addPage([W,H]);
+      const bw=emb.width,bh=emb.height;
+      if(rot===90)page.drawPage(emb,{x:0,y:H,rotate:L.degrees(-90)});else if(rot===180)page.drawPage(emb,{x:bw,y:H,rotate:L.degrees(180)});else if(rot===270)page.drawPage(emb,{x:bh,y:H-bw,rotate:L.degrees(90)});else page.drawPage(emb,{x:0,y:H-bh});
+      map=(x,y)=>[x,H-y];pdExportMargin(L,page,pg,mr,mb,H)}
+    else if(pg.n&&src){page=out.addPage(copied[ci++]);const vp=(await pjs.getPage(pg.n)).getViewport({scale:1});map=(x,y)=>vp.convertToPdfPoint(x,y)}
     else{page=out.addPage([pg.w,pg.h]);map=(x,y)=>[x,pg.h-y];pdExportBg(L,page,pg)}
     const items=ink[pg.id]||[];if(!items.length)continue;
     page.pushOperators(L.pushGraphicsState(),L.setLineJoin(L.LineJoinStyle.Round));
@@ -3010,6 +3047,9 @@ async function pdBuild(d,ink){
   }
   return await out.save();
 }
+function pdExportMargin(L,page,pg,mr,mb,H){const dc=L.rgb(.68,.72,.78);const x0=mr?pg.w:0,y0=mr?0:pg.h,x1=pg.w+mr,y1=pg.h+mb;
+  for(let x=pdGridFrom(x0);x<x1;x+=PD_GRID)for(let y=pdGridFrom(y0);y<y1;y+=PD_GRID)page.drawCircle({x,y:H-y,size:.9,color:dc});
+  page.drawLine(mr?{start:{x:pg.w,y:0},end:{x:pg.w,y:H},thickness:.8,color:L.rgb(.87,.89,.92)}:{start:{x:0,y:H-pg.h},end:{x:pg.w,y:H-pg.h},thickness:.8,color:L.rgb(.87,.89,.92)})}
 function pdExportBg(L,page,pg){const H=pg.h,c=L.rgb(.79,.83,.89),t=.6;
   if(pg.bg==='grid'){for(let x=PD_GRID;x<pg.w;x+=PD_GRID)page.drawLine({start:{x,y:0},end:{x,y:H},thickness:t,color:c});for(let y=PD_GRID;y<H;y+=PD_GRID)page.drawLine({start:{x:0,y:H-y},end:{x:pg.w,y:H-y},thickness:t,color:c})}
   else if(pg.bg==='lines'){for(let y=71.5;y<H;y+=24)page.drawLine({start:{x:0,y:H-y},end:{x:pg.w,y:H-y},thickness:t,color:L.rgb(.76,.81,.88)})}
@@ -3054,6 +3094,8 @@ document.addEventListener('click',async e=>{
   else if(act==='pd-pclear')pdPageOp('clear',+el.dataset.i);
   else if(act==='pd-pdel')pdPageOp('del',+el.dataset.i);
   else if(act==='pd-fit')pdFitWidth(PD.cur);
+  else if(act==='pd-layout')pdSetLayout(el.dataset.l);
+  else if(act==='pd-note')pdNoteHere();
   else if(act==='pd-finger'){PD.finger=!PD.finger;LS.set('pdFinger',PD.finger);el.textContent=pdFingerLabel();toast(PD.finger?'Der Finger schreibt jetzt auch. Blättern mit zwei Fingern.':'Nur der Apple Pencil schreibt. Mit dem Finger blätterst du.')}
   else if(act==='pd-hold'){PD.hold=!PD.hold;LS.set('pdHold',PD.hold);el.textContent=pdHoldLabel()}
   else if(act==='pd-help'){el.closest('details')?.removeAttribute('open');pdHelp()}
@@ -3093,6 +3135,7 @@ window.addEventListener('keydown',e=>{
   else if(mod&&k==='d'&&PD.sel)document.querySelector('[data-act="pd-sdup"]')?.click();
   else if(mod&&k==='k'){hit=false}
   else if(!mod&&(e.key==='Delete'||e.key==='Backspace')&&PD.sel)document.querySelector('[data-act="pd-sdel"]')?.click();
+  else if(e.key==='Enter'&&!mod)pdNoteHere();
   else if(e.key==='Escape'){if(PD.sel)pdSetSel(null);else pdClose()}
   else if(e.key==='PageDown'||(e.key===' '&&!e.shiftKey))pdGoto(Math.min(PD.pages.length-1,PD.cur+1));
   else if(e.key==='PageUp'||(e.key===' '&&e.shiftKey))pdGoto(Math.max(0,PD.cur-1));

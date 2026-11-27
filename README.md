@@ -9,7 +9,7 @@ Studienplaner für die HF: Module, Aufträge, Noten, Stundenplan, Notizen und Le
 - **Aufträge**: Liste oder Board (Offen / In Arbeit / Erledigt), Priorität, Teilschritte mit Fortschritt, Filter nach Modul
 - **Noten**: Schweizer Skala 1–6, gewichteter Modulschnitt, Rundung (Zehntel, Halbe, exakt), «Was brauche ich an der nächsten Prüfung?», Was-wäre-wenn-Rechner, Notenverlauf als Diagramm
 - **Notizen**: Mitschrift mit Autosave, einfache Formatierung (Überschriften, Listen, To-dos zum Abhaken, fett), anheften, durchsuchen, Text direkt als Auftrag übernehmen
-- **PDFs**: Skripte und Aufgabenblätter importieren und mit dem Apple Pencil beschriften (Stift mit feinen Stärken, Marker, Radierer, Lasso, Formen, Text), Seitenübersicht, leere karierte, linierte oder gepunktete Seiten zwischen die PDF-Seiten einfügen, Seiten duplizieren, verschieben, löschen, Zuordnung zu Modulen, Export als PDF mit allen Notizen (Originalseiten bleiben scharf). Leere Hefte ohne PDF gehen auch.
+- **PDFs**: Skripte und Aufgabenblätter importieren und mit dem Apple Pencil beschriften (Stift mit feinen Stärken, Marker, Radierer, Lasso, Formen, Text), Seitenübersicht, leere karierte, linierte oder gepunktete Seiten zwischen die PDF-Seiten einfügen, Seiten duplizieren, verschieben, löschen, Zuordnung zu Modulen, Export als PDF mit allen Notizen (Originalseiten bleiben scharf). Leere Hefte ohne PDF gehen auch. Für Folien: Notizrand rechts oder unten neben jeder Folie (Punkteraster, bei Querformat automatisch), Enter tippt eine Notiz zur aktuellen Folie, die Notizen wandern beim Umschalten mit und kommen mit in den Export.
 - **Lernzeit**: Fokus-Timer (Pomodoro oder Stoppuhr), Auswertung pro Tag, pro Modul und über 8 Wochen
 - **Suche** mit ⌘K / Ctrl K über Module, Aufträge und Notizen
 - **Backup** als JSON herunterladen und wieder einlesen
@@ -37,7 +37,7 @@ Nach Änderungen an `src/studienplaner.html`: `./build.sh` ausführen.
 | `notes` | title, moduleId, date, body (Markdown-ähnlich), pinned, updatedAt |
 | `lessons` | moduleId, weekday (1 = Montag), start, end, room |
 | `sessions` | moduleId, date, minutes, start |
-| `pdfs` | title, moduleId, file {name, size, pages} oder null (leeres Heft), pages [{id, n (PDF-Seite) oder bg (grid / lines / dots / none), w, h in PDF-Punkten}], cover (Vorschaubild), lastPage, openedAt |
+| `pdfs` | title, moduleId, layout (normal / right / below), file {name, size, pages} oder null (leeres Heft), pages [{id, n (PDF-Seite) oder bg (grid / lines / dots / none), w, h in PDF-Punkten}], cover (Vorschaubild), lastPage, openedAt |
 | `pdfink` | docId, pid (Seite), part, items [Striche {pts, c, w, hl, sh} oder Text {x, y, w, fs, c, text}] |
 | `settings/main` | rounding ('0.1' / '0.5' / 'exakt'), pass, focusMin |
 
