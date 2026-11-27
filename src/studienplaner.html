@@ -1673,19 +1673,53 @@ function calUi(){const s=$('#calStat');if(s)s.innerHTML=calStatText();const b=$(
 async function calSync(manual){
   const url=S.settings.calUrl;if(!url||CAL.busy)return;CAL.busy=true;CAL.err='';CAL.tried=Date.now();calUi();
   try{const items=icsEvents(await calFetchText(url));await calStore(items);CAL.busy=false;await saveSettings({calAt:Date.now(),calSrc:'url'});
-    if(manual)toast(`${items.length} Termine aus dem Kalender übernommen.`)}
+    const nm=await calMakeModules();CAL.madeKey=calData().key;
+    if(manual||nm)toast(`${items.length} Termine aus dem Kalender übernommen${nm?`, ${nm} ${nm===1?'Modul':'Module'} neu angelegt`:''}.`)}
   catch(e){CAL.err=e.message||'Abruf fehlgeschlagen.';if(manual)toast(CAL.err==='blocked'?'Kalender blockiert: Proxy eintragen oder ICS-Datei importieren.':CAL.err)}
   finally{CAL.busy=false;if(UI.view==='einstellungen')render();else calUi()}
 }
 async function calImportFile(f){
-  try{const items=icsEvents(await f.text());await calStore(items);CAL.err='';await saveSettings({calAt:Date.now(),calSrc:'file'});toast(`${items.length} Termine aus «${f.name}» übernommen.`)}
+  try{const items=icsEvents(await f.text());await calStore(items);CAL.err='';await saveSettings({calAt:Date.now(),calSrc:'file'});const nm=await calMakeModules();CAL.madeKey=calData().key;
+    toast(`${items.length} Termine aus «${f.name}» übernommen${nm?`, ${nm} ${nm===1?'Modul':'Module'} neu angelegt`:''}.`)}
   catch(e){toast(e.message||'Die Datei konnte nicht gelesen werden.')}
 }
 function calAuto(){ // alle 3 Stunden still im Hintergrund aktualisieren
-  if(!S.settings.calUrl||CAL.busy||document.hidden)return;if(db&&COLS.some(c=>!S.loaded[c]))return;
+  if(CAL.busy||document.hidden)return;if(db&&COLS.some(c=>!S.loaded[c]))return;
+  if(calAll().length&&CAL.madeKey!==calData().key){CAL.madeKey=CAL.key;calMakeModules().then(n=>{if(n)toast(`${n} ${n===1?'Modul':'Module'} aus dem Kalender angelegt.`)}).catch(()=>{})}
+  if(!S.settings.calUrl)return;
   if(Date.now()-(S.settings.calAt||0)<3*36e5||Date.now()-CAL.tried<30*6e4)return;calSync(false);
 }
 setTimeout(calAuto,2500);setInterval(calAuto,60000);
+/* Module automatisch aus den Kalendertiteln anlegen (ohne Dubletten) */
+function calModName(t){
+  let s=String(t||'').replace(/\s*[\(\[][^\)\]]*[\)\]]\s*/g,' ').replace(/\s+/g,' ').trim();
+  s=s.replace(/[\s,:;–—-]+(lektion|lekt\.?|teil|block|tag|termin|unterricht|präsenz|online|modulprüfung|prüfung|nr\.?|#)?\s*\d+([.\/]\d+)?\s*$/i,'').replace(/[\s,:;–—-]+$/,'').trim();
+  let code='';const m=s.match(/^([A-ZÄÖÜ][A-ZÄÖÜ0-9.]{1,7})\s*[-–—:|\/]\s*(.{3,})$/);
+  if(m){code=m[1].replace(/\.$/,'');s=m[2].trim()}
+  return {name:s.slice(0,80)||String(t).slice(0,80),code};
+}
+const modNorm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9äöüß]+/g,' ').trim();
+async function calMakeModules(){
+  if(S.settings.calAutoMods===false)return 0;
+  const map={...(S.settings.calMap||{})};const made={...(S.settings.calMade||{})};let n=0,changed=false;
+  const used=Array(8).fill(0);for(const m of S.modules)if(!m.archived)used[(m.color||0)%8]++;
+  const gs=calGroups();const cnt={};for(const g of gs){const k=modNorm(calModName(g.t).name);cnt[k]=(cnt[k]||0)+g.n}
+  for(const g of gs){
+    const cur=map[g.k];if(cur==='-'||(cur&&mod(cur)))continue; // ignoriert oder schon zugeordnet
+    if(calAutoMod(g.it))continue;                                  // passendes Modul gibt es schon
+    const {name,code}=calModName(g.t);const nk=modNorm(name);if(!nk)continue;
+    if(made[nk]&&!mod(made[nk]))continue;                         // selbst gelöscht: nicht neu anlegen
+    let m=S.modules.find(x=>modNorm(x.name)===nk||(code&&modNorm(x.code)===modNorm(code)));
+    if(!m&&made[nk])m=mod(made[nk]);
+    if(!m){if((cnt[nk]||0)<2)continue;                                      // einzelne Anlässe nicht als Modul
+      const color=used.indexOf(Math.min(...used));used[color]++;
+      const id='cm_'+hsh(nk);const o={id,name,code,semester:'',teacher:'',weight:1,color,archived:false,fromCal:true,createdAt:Date.now()};
+      await save('modules',o,true);if(!S.modules.some(x=>x.id===id))S.modules.push(o);m=o;made[nk]=id;n++}
+    map[g.k]=m.id;changed=true;
+  }
+  if(changed)await saveSettings({calMap:map,calMade:made});
+  return n;
+}
 /* Zuordnung Kalendertitel → Modul */
 function calGroups(){
   const g={};const td=today();
@@ -1704,6 +1738,7 @@ function calSection(){
     <div class="field"><label for="calUrl">Abo-Link</label><input id="calUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" value="${esc(st.calUrl||'')}" placeholder="https://… oder webcal://…"></div>
     <p class="hint" id="calStat">${calStatText()}</p>
     <div class="actions"><button class="btn" data-act="cal-sync"${st.calUrl?'':' disabled'}>Jetzt abrufen</button><label class="btn ghost" for="calFile" style="cursor:pointer">ICS-Datei importieren</label><input type="file" id="calFile" accept=".ics,text/calendar" hidden>${n?'<button class="btn ghost" data-act="cal-clear">Termine entfernen</button>':''}</div>
+    <label class="check field"><input type="checkbox" id="calAutoMods"${st.calAutoMods!==false?' checked':''}> Module automatisch aus dem Kalender anlegen (Titel mit mindestens zwei Terminen)</label>
     <label class="check field"><input type="checkbox" id="calHide"${st.calHide!==false?' checked':''}> Im Zeitraum des Kalenders nur Kalenderblöcke zeigen (wöchentliche Lektionen ausblenden)</label>
     <details class="cal-more"${CAL.err==='blocked'||st.calProxy?' open':''}><summary>${CL.user?'Weitere Wege, falls der Abruf trotzdem scheitert':'Wenn der Abruf blockiert wird'}</summary>
       <p class="hint">Browser dürfen Kalender von fremden Servern nur laden, wenn der Server das erlaubt. Sonst hilft ein Proxy, der den Kalender weiterreicht. Achtung: Der Proxy sieht deinen Abo-Link und den Stundenplan. Am sichersten ist ein eigener Proxy (Anleitung im README) oder der Import der ICS-Datei.</p>
@@ -1714,7 +1749,7 @@ function calSection(){
 function calMapSection(){
   const gs=calGroups();if(!gs.length)return '';
   return `<section class="card card-pad section"><h2>Kalender den Modulen zuordnen</h2>
-    <p class="hint">Jeder Titel aus dem Kalender wird einem Modul zugeordnet. «Automatisch» erkennt das Modul am Kürzel oder Namen. Ignorierte Titel erscheinen nicht im Stundenplan.</p>
+    <p class="hint">Jeder Titel aus dem Kalender gehört zu einem Modul. Fehlt eins, legt der Planer es automatisch an. Ein bestehendes Modul mit gleichem Namen oder Kürzel wird wiederverwendet. Ignorierte Titel erscheinen nicht im Stundenplan, und ein gelöschtes Modul wird nicht neu angelegt.</p>
     <div class="cal-map">${gs.map(g=>{const m=mod(calMod(g.it)||'');const ign=calMod(g.it)===null;return `<div class="cal-row${ign?' ign':''}" style="--c:${mcol(m)}"><div><b>${esc(g.t)}</b><small>${g.n} ${g.n===1?'Termin':'Termine'}${g.next?' · nächster '+fmtDate(g.next):''}</small></div><select class="inp calmap" data-key="${esc(g.k)}" data-title="${esc(g.t)}" aria-label="Modul für ${esc(g.t)}">${calMapOpts(g.k,g.it)}</select></div>`}).join('')}</div></section>`;
 }
 function calSheet(id){
@@ -2542,6 +2577,7 @@ document.addEventListener('change',async e=>{
   else if(id==='calUrl'){const v=e.target.value.trim();CAL.err='';await saveSettings({calUrl:v});if(v)calSync(true)}
   else if(id==='calProxy'){CAL.err='';await saveSettings({calProxy:e.target.value.trim()})}
   else if(id==='calHide')saveSettings({calHide:e.target.checked});
+  else if(id==='calAutoMods'){await saveSettings({calAutoMods:e.target.checked});if(e.target.checked){const n=await calMakeModules();toast(n?`${n} ${n===1?'Modul':'Module'} aus dem Kalender angelegt.`:'Alle Kalendertitel haben schon ein Modul.')}}
   else if(id==='calFile'){const f=e.target.files[0];e.target.value='';if(f)await calImportFile(f)}
   else if(e.target.classList.contains('calmap')){const k=e.target.dataset.key,v=e.target.value;
     if(v==='+new'){UI.calPending=k;openForm('modules',{name:e.target.dataset.title.slice(0,80)});return}

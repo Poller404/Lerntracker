@@ -5,7 +5,7 @@ Studienplaner für die HF: Module, Aufträge, Noten, Stundenplan, Notizen und Le
 ## Funktionen
 
 - **Heute**: Wochenleiste, heutige Lektionen als Zeitstrahl (mit «Notiz» pro Lektion), fällige und überfällige Aufträge, Fokus-Timer, Lernzeit der Woche
-- **Kalender-Abo**: Abo-Link (ICS / webcal) der Schule unter Einstellungen eintragen oder eine .ics-Datei importieren. Die Unterrichtsblöcke erscheinen auf «Heute», in der Woche und im Modul, werden per Kürzel oder Name automatisch einem Modul zugeordnet (von Hand änderbar) und alle drei Stunden aktualisiert
+- **Kalender-Abo**: Abo-Link (ICS / webcal) der Schule unter Einstellungen eintragen oder eine .ics-Datei importieren. Die Unterrichtsblöcke erscheinen auf «Heute», in der Woche und im Modul, werden per Kürzel oder Name einem Modul zugeordnet; fehlende Module legt der Planer automatisch an (Titel mit mindestens zwei Terminen, ohne Dubletten, gelöschte werden nicht neu angelegt). Zuordnung von Hand änderbar oder Titel ignorieren und alle drei Stunden aktualisiert
 - **Woche**: Stundenplan mit wiederkehrenden Lektionen und Abgaben pro Tag, Wochen vor- und zurückblättern
 - **Aufträge**: Liste oder Board (Offen / In Arbeit / Erledigt), Priorität, Teilschritte mit Fortschritt, Filter nach Modul
 - **Noten**: Schweizer Skala 1–6, gewichteter Modulschnitt, Rundung (Zehntel, Halbe, exakt), «Was brauche ich an der nächsten Prüfung?», Was-wäre-wenn-Rechner, Notenverlauf als Diagramm
@@ -74,7 +74,7 @@ Nach Änderungen an `src/studienplaner.html`: `./build.sh` ausführen.
 | `cal` | part, at, items [{d, s, e, t, r, x, c}] – zwischengespeicherte Kalendertermine (Datum, Beginn, Ende, Titel, Ort, Beschreibung, abgesagt), in Teile von ca. 150 kB aufgeteilt |
 | `pdfs` | title, moduleId, layout (normal / right / below), file {name, size, pages} oder null (leeres Heft), pages [{id, n (PDF-Seite) oder bg (grid / lines / dots / none), w, h in PDF-Punkten, bm (Lesezeichen)}], cover (Vorschaubild), lastPage, openedAt |
 | `pdfink` | docId, pid (Seite), part, items [Striche {pts, c, w, hl, sh, wm}, Text {x, y, w, fs, c, text} oder Bild {media (Eintrag in `media`), x, y, w, h}] |
-| `settings/main` | rounding ('0.1' / '0.5' / 'exakt'), pass, focusMin, calUrl, calProxy, calHide, calAt, calMap {Titel: Modul-ID oder '-'} |
+| `settings/main` | rounding ('0.1' / '0.5' / 'exakt'), pass, focusMin, calUrl, calProxy, calHide, calAt, calAutoMods, calMap {Titel: Modul-ID oder '-'}, calMade {Name: Modul-ID} |
 
 ## Notenregeln
 
