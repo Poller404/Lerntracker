@@ -410,6 +410,11 @@ body.wb-fullscreen .side{z-index:1}
 .wb-view.bg-none{background-image:none}
 .wb-ink path.sel{filter:drop-shadow(0 0 1.5px #1f3fbf) drop-shadow(0 0 1px #1f3fbf)}
 .wb-ink .wb-lasso{fill:rgb(31 63 191 / .06);stroke:#1f3fbf}
+.wb-view{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.wb-view textarea{-webkit-user-select:text;user-select:text}
+.wb-hover{position:absolute;left:0;top:0;border-radius:50%;background:var(--c);opacity:.45;pointer-events:none;z-index:5;box-shadow:0 0 0 1px rgb(255 255 255 / .8)}
+.wb-hover.er{background:transparent;border:1.5px solid #7a8396;opacity:.9}
+.wb-hover[hidden]{display:none}
 .wb-gsel{position:absolute;border:1.5px dashed #1f3fbf;border-radius:8px;background:rgb(31 63 191 / .05);cursor:move;z-index:3;touch-action:none}
 .wb-bar .wb-tools button{display:inline-flex;gap:5px;align-items:center}
 .wb-tools button span{display:none}
@@ -1343,7 +1348,7 @@ const WB_SHAPES=[['line','Linie','<path d="M4 16L16 4"/>'],['arrow','Pfeil','<pa
 const WB_CHUNK=180000;
 const WB={noteId:null,base:null,items:[],saved:{},tool:'select',color:0,hlColor:LS.get('wbHlColor',6),size:1,shape:LS.get('wbShape','arrow'),bg:'dots',
   vx:40,vy:30,z:1,fitted:false,sel:null,multi:[],last:null,ptrs:{},act:null,
-  undo:[],redo:[],saveT:null,dirty:false,penSeen:LS.get('wbPen',false),finger:LS.get('wbFinger2',false),full:false,view:null,cv:null,svg:null,tap:null,txtSnap:null,raf:0};
+  undo:[],redo:[],saveT:null,dirty:false,penSeen:LS.get('wbPen',false),pressure:LS.get('wbPressure',true),penT:0,finger:LS.get('wbFinger2',false),full:false,view:null,cv:null,svg:null,tap:null,txtSnap:null,raf:0};
 const wbUid=()=>Math.random().toString(36).slice(2,10);
 const wbFind=id=>WB.items.find(i=>i.id===id);
 const wbIco=p=>`<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -1375,6 +1380,7 @@ function boardHtml(){
           <button data-act="wb-all">Alles auswählen (⌘A)</button>
           <button data-act="wb-png">Seite als Bild speichern</button>
           <button data-act="wb-finger">${wbFingerLabel()}</button>
+          <button data-act="wb-pressure">${WB.pressure?'Druckempfindlicher Pencil: an':'Druckempfindlicher Pencil: aus'}</button>
           <button data-act="wb-help">Gesten und Tastenkürzel</button>
           <button class="danger-txt" data-act="wb-clear">Seite leeren</button></div></details></div>
     </div>
@@ -1430,7 +1436,7 @@ function wbZoomAt(nz,sx,sy,soon){
 }
 function wbToCanvas(sx,sy){const r=WB.view.getBoundingClientRect();return {x:(sx-r.left-WB.vx)/WB.z,y:(sy-r.top-WB.vy)/WB.z}}
 function wbItemH(it){if(it.type==='img')return it.h;const el=WB.cv&&WB.cv.querySelector(`[data-id="${it.id}"]`);return el?el.offsetHeight:60}
-function wbBox(it){if(it.type==='ink'){const p=it.pts;let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;for(let i=0;i<p.length;i+=2){x0=Math.min(x0,p[i]);x1=Math.max(x1,p[i]);y0=Math.min(y0,p[i+1]);y1=Math.max(y1,p[i+1])}const h=it.w*(it.hl?2:1)/2;return {x0:x0-h,y0:y0-h,x1:x1+h,y1:y1+h}}
+function wbBox(it){if(it.type==='ink'){const p=it.pts;let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;for(let i=0;i<p.length;i+=2){x0=Math.min(x0,p[i]);x1=Math.max(x1,p[i]);y0=Math.min(y0,p[i+1]);y1=Math.max(y1,p[i+1])}const h=it.w*(it.hl?2:wbMaxM(it))/2;return {x0:x0-h,y0:y0-h,x1:x1+h,y1:y1+h}}
   return {x0:it.x,y0:it.y,x1:it.x+it.w,y1:it.y+wbItemH(it)}}
 function wbBBox(list){let b={x0:Infinity,y0:Infinity,x1:-Infinity,y1:-Infinity};for(const it of list||WB.items){const q=wbBox(it);b={x0:Math.min(b.x0,q.x0),y0:Math.min(b.y0,q.y0),x1:Math.max(b.x1,q.x1),y1:Math.max(b.y1,q.y1)}}return b}
 function wbFit(initial){
@@ -1454,7 +1460,29 @@ function inkPath(p,straight){
   return d+`L${p[p.length-2]} ${p[p.length-1]}`;
 }
 const inkAttrs=s=>`stroke="${WB_COLORS[s.c]||WB_COLORS[0]}" stroke-width="${s.hl?s.w*2.5:s.w}" stroke-linecap="${s.hl?'square':'round'}" stroke-linejoin="round" fill="none"${s.hl?' stroke-opacity=".35"':''}`;
-const inkSvg=s=>`<path data-id="${s.id}"${WB.multi.includes(s.id)?' class="sel"':''} d="${inkPath(s.pts,s.sh)}" ${inkAttrs(s)}/>`;
+/* Apple Pencil: Strichstärke pro Punkt (wm = Faktor in Hundertsteln aus Druck und Neigung), als gefüllte Kontur gezeichnet */
+const wbMaxM=s=>s.wm&&s.wm.length?Math.max(...s.wm)/100:1;
+function inkOutline(p,wm,w){
+  const n=p.length/2;const r=i=>Math.max(.25,w*(wm[Math.min(i,wm.length-1)]||100)/200);
+  if(n<2){const R=r(0);return `M${p[0]-R} ${p[1]}a${R} ${R} 0 1 0 ${R*2} 0a${R} ${R} 0 1 0 ${-R*2} 0Z`}
+  const L=[],Rt=[];
+  for(let i=0;i<n;i++){const a=Math.max(0,i-1),b=Math.min(n-1,i+1);let dx=p[b*2]-p[a*2],dy=p[b*2+1]-p[a*2+1];const l=Math.hypot(dx,dy)||1;dx/=l;dy/=l;const R=r(i);
+    L.push([p[i*2]-dy*R,p[i*2+1]+dx*R]);Rt.push([p[i*2]+dy*R,p[i*2+1]-dx*R])}
+  const f=v=>Math.round(v*10)/10;const smooth=q=>{let d='';for(let i=1;i<q.length-1;i++)d+=`Q${f(q[i][0])} ${f(q[i][1])} ${f((q[i][0]+q[i+1][0])/2)} ${f((q[i][1]+q[i+1][1])/2)}`;return d+`L${f(q[q.length-1][0])} ${f(q[q.length-1][1])}`};
+  const Re=Rt.slice().reverse();const re=r(n-1),rs=r(0);
+  return `M${f(L[0][0])} ${f(L[0][1])}`+smooth(L)+`A${f(re)} ${f(re)} 0 0 0 ${f(Re[0][0])} ${f(Re[0][1])}`+smooth(Re)+`A${f(rs)} ${f(rs)} 0 0 0 ${f(L[0][0])} ${f(L[0][1])}Z`;
+}
+const inkD=s=>s.wm&&!s.sh&&!s.hl?inkOutline(s.pts,s.wm,s.w):inkPath(s.pts,s.sh);
+const inkFillAttrs=s=>`fill="${WB_COLORS[s.c]||WB_COLORS[0]}" stroke="none"`;
+const inkSvg=s=>`<path data-id="${s.id}"${WB.multi.includes(s.id)?' class="sel"':''} d="${inkD(s)}" ${s.wm&&!s.sh&&!s.hl?inkFillAttrs(s):inkAttrs(s)}/>`;
+/* Druck (0..1) und Neigung des Pencils in einen Breitenfaktor umrechnen. Flach gehaltener Stift = breiter, wie ein Bleistift */
+function wbPenM(ev,prev){
+  let pr=ev.pressure;if(!pr||pr<=0)pr=prev==null?.5:prev.p;
+  const p=prev==null?pr:prev.p*.55+pr*.45;
+  let alt=null;if(typeof ev.altitudeAngle==='number')alt=ev.altitudeAngle;else if(ev.tiltX||ev.tiltY){const tx=ev.tiltX*Math.PI/180,ty=ev.tiltY*Math.PI/180;alt=Math.atan(1/Math.hypot(Math.tan(tx),Math.tan(ty))||1e9)}
+  const tilt=alt==null?1:1+Math.max(0,(.75-alt)/.75)*1.6;
+  return {p,m:Math.round(Math.min(4,(.3+p*1.25)*tilt)*100)};
+}
 const wbR=v=>WB.z>1.2?Math.round(v*10)/10:Math.round(v);
 /* Formen als gerade Linienzüge, damit Radierer, Lasso und Export sie wie Striche behandeln */
 function wbShapePts(k,a,b,c,d,square,w){
@@ -1578,7 +1606,7 @@ function wbDeleteMany(ids){const set=new Set(ids);if(!WB.items.some(i=>set.has(i
 function wbLightbox(id){const it=wbFind(id);const m=it&&S.media.find(x=>x.id===it.media);if(!m)return;
   const lb=document.createElement('div');lb.className='wb-lightbox';lb.title='Klicken zum Schliessen';lb.innerHTML=`<img src="${esc(m.data)}" alt="">`;lb.addEventListener('click',()=>lb.remove());document.body.appendChild(lb)}
 function segDist(px,py,ax,ay,bx,by){const dx=bx-ax,dy=by-ay;const l=dx*dx+dy*dy;let t=l?((px-ax)*dx+(py-ay)*dy)/l:0;t=Math.max(0,Math.min(1,t));const x=ax+t*dx-px,y=ay+t*dy-py;return Math.sqrt(x*x+y*y)}
-function inkHit(s,x,y,r){const p=s.pts;const rr=r+(s.hl?s.w*1.25:s.w/2);if(p.length<=2)return Math.hypot(p[0]-x,p[1]-y)<=rr;for(let i=0;i<p.length-2;i+=2)if(segDist(x,y,p[i],p[i+1],p[i+2],p[i+3])<=rr)return true;return false}
+function inkHit(s,x,y,r){const p=s.pts;const rr=r+(s.hl?s.w*1.25:s.w*wbMaxM(s)/2);if(p.length<=2)return Math.hypot(p[0]-x,p[1]-y)<=rr;for(let i=0;i<p.length-2;i+=2)if(segDist(x,y,p[i],p[i+1],p[i+2],p[i+3])<=rr)return true;return false}
 /* Radierer: nur die getroffenen Striche entfernen statt alles neu zu zeichnen */
 function wbErase(x,y){const r=10/WB.z;const hit=WB.items.filter(s=>s.type==='ink'&&inkHit(s,x,y,r));if(!hit.length)return false;
   const set=new Set(hit.map(s=>s.id));WB.items=WB.items.filter(s=>!set.has(s.id));
@@ -1594,7 +1622,10 @@ function wbHelp(){openSheet(`<div class="pad"><h2>Whiteboard: Gesten und Kürzel
   <h3>iPad und Apple Pencil</h3><ul>
   <li>Sobald du einmal mit dem Pencil schreibst, zeichnet nur noch der Pencil. Mit dem Finger verschiebst du die Seite, die Hand darf aufliegen.</li>
   <li>Zwei Finger: zoomen und verschieben. Mit zwei Fingern tippen = rückgängig, mit drei Fingern tippen = wiederholen.</li>
+  <li>Druck und Neigung: fester drücken = dicker, Pencil flach halten = breit schattieren. Im ⋯-Menü abschaltbar.</li>
   <li>Stift oder Marker am Ende kurz still halten: der Strich wird zur geraden Linie.</li>
+  <li>Auf dem iPad Pro siehst du schon beim Schweben über dem Display, wo und wie dick der Stift zeichnet.</li>
+  <li>Doppeltippen und Drücken am Pencil gibt Safari nicht an Webseiten weiter. Werkzeug wechseln geht über die Leiste (oder Tastatur: P, E, L).</li>
   <li>Lasso: Geschriebenes einkreisen, dann verschieben, umfärben, duplizieren oder löschen.</li></ul>
   <h3>Mac</h3><ul>
   <li><b>V</b> Auswahl · <b>L</b> Lasso · <b>P</b> Stift · <b>M</b> Marker · <b>F</b> Form · <b>E</b> Radierer · <b>T</b> Textfeld</li>
@@ -1630,6 +1661,7 @@ function wbBind(v){
     const cur=WB.act;
     /* Handballen: Berührungen ignorieren, solange der Pencil schreibt */
     if(e.pointerType==='touch'&&cur&&cur.ptype==='pen')return;
+    if(e.pointerType==='touch'&&WB.penSeen&&!WB.finger&&wbIsDraw(WB.tool)&&Date.now()-WB.penT<350)return;
     if(e.pointerType==='pen'){
       if(!WB.penSeen){WB.penSeen=true;LS.set('wbPen',true);if(!WB.finger)toast('Apple Pencil erkannt: Ab jetzt zeichnet nur der Pencil, mit dem Finger verschiebst du.')}
       /* Pencil setzt auf, während die Hand schon liegt: Hand-Geste abbrechen */
@@ -1668,9 +1700,9 @@ function wbBind(v){
       if(WB.tool==='shape'){const s={id:wbUid(),type:'ink',c:WB.color,w:WB_SIZES[WB.size],sh:1,pts:[wbR(p.x),wbR(p.y)]};
         const el=live();WB.act={...base,kind:'shape',s,el,x0:p.x,y0:p.y};wbInkLive();return}
       const hl=WB.tool==='hl';
-      const w=WB_SIZES[WB.size]*(e.pointerType==='pen'&&e.pressure&&!hl?(.55+e.pressure*.9):1);
-      const s={id:wbUid(),type:'ink',c:hl?WB.hlColor:WB.color,w:Math.round(w*10)/10,pts:[wbR(p.x),wbR(p.y)]};if(hl)s.hl=true;
-      const el=live();WB.act={...base,kind:'ink',s,el,hx:e.clientX,hy:e.clientY,hold:0};wbInkLive();wbHoldArm(WB.act);return}
+      const s={id:wbUid(),type:'ink',c:hl?WB.hlColor:WB.color,w:WB_SIZES[WB.size],pts:[wbR(p.x),wbR(p.y)]};if(hl)s.hl=true;
+      let pm=null;if(e.pointerType==='pen'&&!hl&&WB.pressure){pm=wbPenM(e,null);s.wm=[pm.m]}
+      wbHover(null);const el=live();WB.act={...base,kind:'ink',s,el,pm,hx:e.clientX,hy:e.clientY,hold:0};wbInkLive();wbHoldArm(WB.act);return}
     const itEl=WB.tool==='select'&&e.target.closest('.wb-item');
     if(itEl){const it=wbFind(itEl.dataset.id);if(!it)return;
       if(e.target.tagName==='TEXTAREA'){WB.act=null;delete WB.ptrs[e.pointerId];return}
@@ -1685,6 +1717,7 @@ function wbBind(v){
   });
   v.addEventListener('pointermove',e=>{
     const ptr=WB.ptrs[e.pointerId];
+    if(e.pointerType==='pen'&&!e.buttons)wbHover(e);
     if(!e.target.closest||!e.target.closest('.wb-item'))WB.last=wbToCanvas(e.clientX,e.clientY);
     if(!ptr)return;ptr.x=e.clientX;ptr.y=e.clientY;const act=WB.act;if(!act)return;
     const ids=Object.keys(WB.ptrs);
@@ -1696,10 +1729,14 @@ function wbBind(v){
     const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];
     if(act.kind==='ink'){e.preventDefault();const pts=act.s.pts;
       if(act.straight){const q=wbToCanvas(e.clientX,e.clientY);let x=q.x,y=q.y;if(e.shiftKey){const s=wbShapePts('line',pts[0],pts[1],x,y,true);x=s[2];y=s[3]}act.s.pts=[pts[0],pts[1],wbR(x),wbR(y)];wbInkLive();return}
-      for(const ev of evs){const q=wbToCanvas(ev.clientX,ev.clientY);const x=wbR(q.x),y=wbR(q.y);if(Math.hypot(x-pts[pts.length-2],y-pts[pts.length-1])>=1.5/WB.z)pts.push(x,y)}
-      if(e.shiftKey&&pts.length>4){act.s.pts=[pts[0],pts[1],pts[pts.length-2],pts[pts.length-1]];act.s.sh=1}
+      const wm=act.s.wm;
+      for(const ev of evs){const q=wbToCanvas(ev.clientX,ev.clientY);const x=wbR(q.x),y=wbR(q.y);if(wm)act.pm=wbPenM(ev,act.pm);
+        if(Math.hypot(x-pts[pts.length-2],y-pts[pts.length-1])>=1.5/WB.z){pts.push(x,y);if(wm)wm.push(act.pm.m)}else if(wm)wm[wm.length-1]=Math.max(wm[wm.length-1],act.pm.m)}
+      if(e.shiftKey&&pts.length>4){act.s.pts=[pts[0],pts[1],pts[pts.length-2],pts[pts.length-1]];act.s.sh=1;delete act.s.wm}
       if(Math.hypot(e.clientX-act.hx,e.clientY-act.hy)>4){act.hx=e.clientX;act.hy=e.clientY;wbHoldArm(act)}
-      wbInkLive();return}
+      /* Vorhergesagte Punkte nur anzeigen, nicht speichern: der Strich klebt dichter an der Stiftspitze */
+      let pred=null;try{const pe=e.getPredictedEvents?e.getPredictedEvents():[];if(pe.length&&!act.s.sh){pred=[];for(const ev of pe.slice(0,3)){const q=wbToCanvas(ev.clientX,ev.clientY);pred.push(wbR(q.x),wbR(q.y))}}}catch{}
+      wbInkLive(pred);return}
     if(act.kind==='shape'){e.preventDefault();const q=wbToCanvas(e.clientX,e.clientY);act.s.pts=wbShapePts(WB.shape,act.x0,act.y0,q.x,q.y,e.shiftKey,act.s.w);wbInkLive();return}
     if(act.kind==='lasso'){e.preventDefault();for(const ev of evs){const q=wbToCanvas(ev.clientX,ev.clientY);const n=act.pts.length;if(Math.hypot(q.x-act.pts[n-2],q.y-act.pts[n-1])>=3/WB.z)act.pts.push(Math.round(q.x),Math.round(q.y))}act.el.setAttribute('d',inkPath(act.pts,true)+'Z');return}
     if(act.kind==='erase'){for(const ev of evs){const q=wbToCanvas(ev.clientX,ev.clientY);if(wbErase(q.x,q.y))act.hit=true}return}
@@ -1711,6 +1748,7 @@ function wbBind(v){
     else if(act.kind==='resize'){const w=Math.max(act.it.type==='img'?40:120,Math.round(act.w0+dx/WB.z));act.it.w=w;if(act.it.type==='img')act.it.h=Math.max(20,Math.round(w*act.h0/act.w0));wbPlace(act.el,act.it);if(act.it.type==='text')wbAutosize(act.el.querySelector('textarea'))}
   });
   const end=e=>{
+    if(e.pointerType==='pen')WB.penT=Date.now();
     const had=!!WB.ptrs[e.pointerId];delete WB.ptrs[e.pointerId];const act=WB.act;if(!act||!had)return;
     if(act.kind==='pinch'){if(!Object.keys(WB.ptrs).length){WB.act=null;wbGsel();
         if(e.type!=='pointercancel'&&!act.moved&&Date.now()-act.t0<350){const ok=wbHistory(act.n>=3?1:-1);toast(ok?(act.n>=3?'Wiederholt':'Rückgängig'):(act.n>=3?'Nichts zum Wiederholen':'Nichts rückgängig zu machen'))}}
@@ -1746,6 +1784,10 @@ function wbBind(v){
     }
   };
   v.addEventListener('pointerup',end);v.addEventListener('pointercancel',end);
+  v.addEventListener('pointerleave',e=>{if(e.pointerType==='pen')wbHover(null)});
+  /* iPad: kein Lupen-/Textauswahl-Menü bei langem Druck mit dem Pencil */
+  v.addEventListener('contextmenu',e=>{if(e.target.tagName!=='TEXTAREA')e.preventDefault()});
+  v.addEventListener('selectstart',e=>{if(e.target.tagName!=='TEXTAREA')e.preventDefault()});
   ['dragenter','dragover'].forEach(t=>v.addEventListener(t,e=>{e.preventDefault();e.stopPropagation()}));
   v.addEventListener('drop',async e=>{e.preventDefault();e.stopPropagation();const p=wbToCanvas(e.clientX,e.clientY);const dt=e.dataTransfer;
     const other=[...(dt&&dt.files||[])].filter(f=>!f.type.startsWith('image/'));if(other.length){await importFiles(other);return}
@@ -1756,9 +1798,20 @@ function wbBind(v){
 /* Stift kurz still halten: Strich wird zur geraden Linie (wie in Notizen-Apps auf dem iPad) */
 function wbHoldArm(act){clearTimeout(act.hold);act.hold=setTimeout(()=>{if(WB.act!==act||act.straight)return;const p=act.s.pts;if(p.length<8)return;
   const x0=p[0],y0=p[1],x1=p[p.length-2],y1=p[p.length-1];if(Math.hypot(x1-x0,y1-y0)*WB.z<30)return;
-  act.straight=true;act.s.pts=[x0,y0,x1,y1];act.s.sh=1;wbInkLive();try{navigator.vibrate&&navigator.vibrate(8)}catch{}},550)}
-function wbInkLive(){const a=WB.act;if(!a||(a.kind!=='ink'&&a.kind!=='shape'))return;const s=a.s,el=a.el;el.setAttribute('d',inkPath(s.pts,s.sh));
-  if(!el._init){el._init=1;el.setAttribute('stroke',WB_COLORS[s.c]||WB_COLORS[0]);el.setAttribute('stroke-width',s.hl?s.w*2.5:s.w);el.setAttribute('stroke-linecap',s.hl?'square':'round');el.setAttribute('stroke-linejoin','round');el.setAttribute('fill','none');if(s.hl)el.setAttribute('stroke-opacity','.35')}}
+  act.straight=true;act.s.pts=[x0,y0,x1,y1];act.s.sh=1;delete act.s.wm;wbInkLive();try{navigator.vibrate&&navigator.vibrate(8)}catch{}},550)}
+function wbInkLive(pred){const a=WB.act;if(!a||(a.kind!=='ink'&&a.kind!=='shape'))return;const s=a.s,el=a.el;
+  const fill=!!(s.wm&&!s.sh&&!s.hl);
+  let pts=s.pts,wm=s.wm;if(pred&&pred.length){pts=pts.concat(pred);if(wm)wm=wm.concat(pred.map(()=>wm[wm.length-1]))}
+  el.setAttribute('d',fill?inkOutline(pts,wm,s.w):inkPath(pts,s.sh));
+  if(el._mode!==(fill?'f':'s')){el._mode=fill?'f':'s';const col=WB_COLORS[s.c]||WB_COLORS[0];
+    if(fill){el.setAttribute('fill',col);el.setAttribute('stroke','none')}
+    else{el.setAttribute('stroke',col);el.setAttribute('stroke-width',s.hl?s.w*2.5:s.w);el.setAttribute('stroke-linecap',s.hl?'square':'round');el.setAttribute('stroke-linejoin','round');el.setAttribute('fill','none');if(s.hl)el.setAttribute('stroke-opacity','.35')}}}
+/* Schwebender Pencil (iPad Pro): Vorschau von Farbe und Grösse */
+function wbHover(e){const v=WB.view;if(!v)return;let d=v.querySelector('.wb-hover');
+  if(!e||!['pen','hl','erase'].includes(WB.tool)){if(d)d.hidden=true;return}
+  if(!d){d=document.createElement('div');d.className='wb-hover';v.appendChild(d)}
+  const r=v.getBoundingClientRect();const er=WB.tool==='erase';const sz=er?20:Math.max(4,WB_SIZES[WB.size]*(WB.tool==='hl'?2.5:1)*WB.z);
+  d.hidden=false;d.classList.toggle('er',er);d.style.cssText=`width:${sz}px;height:${sz}px;transform:translate(${e.clientX-r.left-sz/2}px,${e.clientY-r.top-sz/2}px);--c:${WB_COLORS[wbCurColor()]}`}
 
 /* Export als Bild */
 async function wbExportPng(){
@@ -1780,6 +1833,7 @@ async function wbExportPng(){
       const fs=it.mono?12.5:14.5,lh=it.mono?17.5:21;x.font=it.mono?`${fs}px ui-monospace,Menlo,monospace`:`${fs}px "Instrument Sans",system-ui,sans-serif`;x.fillStyle='#17202c';x.textBaseline='top';
       let y=it.y+12;const maxW=it.w-16;
       for(const para of String(it.text||'').split('\n')){let line='';for(const word of para.split(/(\s+)/)){const t=line+word;if(x.measureText(t).width>maxW&&line.trim()){x.fillText(line,it.x+8,y);y+=lh;line=word.trimStart()}else line=t}x.fillText(line,it.x+8,y);y+=lh}}
+    else if(it.wm&&!it.sh&&!it.hl){x.fillStyle=WB_COLORS[it.c]||WB_COLORS[0];x.fill(new Path2D(inkOutline(it.pts,it.wm,it.w)))}
     else{x.save();x.strokeStyle=WB_COLORS[it.c]||WB_COLORS[0];x.lineWidth=it.hl?it.w*2.5:it.w;x.lineCap=it.hl?'square':'round';x.lineJoin='round';if(it.hl)x.globalAlpha=.35;x.stroke(new Path2D(inkPath(it.pts,it.sh)));x.restore()}
   }
   c.toBlob(async bl=>{const n=noteFromEditor();if(bl&&await offerDownload(`${fileSafe(n&&n.title)}-whiteboard.png`,bl,'image/png'))toast('Whiteboard als Bild gespeichert.')},'image/png');
@@ -2208,6 +2262,7 @@ document.addEventListener('click',async e=>{
   else if(act==='wb-clear'){if(!WB.items.length)return;wbSnap();WB.items=[];WB.sel=null;WB.multi=[];wbRenderItems();wbChanged();toast('Seite geleert. Mit ↶ rückgängig machen.')}
   else if(act==='wb-finger'){WB.finger=!WB.finger;LS.set('wbFinger2',WB.finger);toast(WB.finger?'Finger zeichnet jetzt auch, wenn du den Apple Pencil benutzt.':'Nur der Apple Pencil zeichnet. Mit dem Finger verschiebst du die Seite.');el.textContent=wbFingerLabel()}
   else if(act==='wb-png')wbExportPng();
+  else if(act==='wb-pressure'){WB.pressure=!WB.pressure;LS.set('wbPressure',WB.pressure);el.textContent=WB.pressure?'Druckempfindlicher Pencil: an':'Druckempfindlicher Pencil: aus';toast(WB.pressure?'Der Strich wird dicker, je fester du drückst und je flacher du den Pencil hältst.':'Der Pencil zeichnet jetzt gleichmässig dick.')}
   else if(act==='file-open')openFile(el.dataset.id);
   else if(act==='file-del'){const f=S.files.find(x=>x.id===el.dataset.id);if(!f||!confirm(`«${f.name}» aus der Notiz entfernen?`))return;await remove('files',f.id);S.files=S.files.filter(x=>x.id!==f.id);refreshAside()}
   else if(act==='learn')startLearn(el.dataset.note||'');
