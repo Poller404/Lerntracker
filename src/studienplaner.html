@@ -702,6 +702,18 @@ button.nextup:hover{background:rgb(255 255 255 / .18)}
 .att-add{display:flex;flex-direction:column;gap:1px;padding:9px 10px;border:1.5px dashed var(--line);border-radius:10px;font-weight:600;font-size:.82rem;color:var(--accent);cursor:pointer}
 .att-add small{color:var(--muted);font-weight:400;font-size:.72rem}
 .att-add:hover{border-color:var(--accent);background:var(--accent-soft)}
+.tl.off .box b,.lesson.off b{text-decoration:line-through;opacity:.65}
+.tl .tl-info{text-align:left;min-width:0;flex:1 1 160px;padding:0;background:none;border:0;color:inherit;font:inherit;cursor:pointer}
+.tl .tl-info:hover b{color:var(--accent)}
+.lesson.nomod{border-left-style:dashed}
+.cal-more summary{cursor:pointer;font-weight:600;font-size:.86rem;color:var(--accent);margin:4px 0}
+.cal-more[open] summary{margin-bottom:8px}
+.cal-map{display:flex;flex-direction:column;gap:8px}
+.cal-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(140px,220px);gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-left:3px solid var(--c);border-radius:10px}
+.cal-row b{display:block;font-weight:600;font-size:.88rem;overflow-wrap:anywhere}
+.cal-row small{color:var(--muted);font-size:.76rem}
+.cal-row.ign{opacity:.55}
+@media (max-width:560px){.cal-row{grid-template-columns:1fr}}
 </style>
 
 <div class="app" lang="de">
@@ -732,8 +744,8 @@ button.nextup:hover{background:rgb(255 255 255 / .18)}
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script>
-const COLS=['modules','tasks','grades','notes','lessons','sessions','boards','media','reviews','files'];
-const S={modules:[],tasks:[],grades:[],notes:[],lessons:[],sessions:[],boards:[],media:[],reviews:[],files:[],settings:{rounding:'0.1',pass:4,focusMin:25},loaded:{}};
+const COLS=['modules','tasks','grades','notes','lessons','sessions','boards','media','reviews','files','cal'];
+const S={modules:[],tasks:[],grades:[],notes:[],lessons:[],sessions:[],boards:[],media:[],reviews:[],files:[],cal:[],settings:{rounding:'0.1',pass:4,focusMin:25},loaded:{}};
 const VIEWS=['heute','woche','module','auftraege','noten','notizen','lernkarten','lernzeit','einstellungen'];
 const UI={view:'heute',moduleId:null,noteId:null,taskFilter:'offen',taskModule:'',taskMode:'liste',noteQuery:'',noteModule:'',noteMode:'edit',weekOffset:0,notePane:'text',noteAside:true,noteFilter:'',noteTag:'',cardModule:'',learn:null};
 let db=null;
@@ -939,16 +951,16 @@ function vHeute(){
   const soon=open.filter(t=>t.due&&daysUntil(t.due)>0&&daysUntil(t.due)<=14).sort(byDue);
   const week=open.filter(t=>t.due&&daysUntil(t.due)>=0&&daysUntil(t.due)<=7);
   const ov=overall();const hasEx=COLS.some(c=>S[c].some(x=>x.example));const mods=activeMods();
-  const d=new Date();const wd=dow(d);const les=lessonsOn(wd);const nm=nowMin();
+  const d=new Date();const les=lessonsOnDate(today());const act=les.filter(l=>!l.cancelled);const nm=nowMin();
   const wb=weekBars(0);
   const strip=[...Array(7)].map((_,i)=>{const dd=addDays(d,i);const ds=iso(dd);const ts=open.filter(t=>t.due===ds);
     return `<button class="wday${i===0?' today':''}" data-nav="woche"><small>${WD[dow(dd)-1]}</small><b>${dd.getDate()}</b><span class="dots">${ts.slice(0,4).map(t=>`<i style="--c:${mcol(mod(t.moduleId))}"></i>`).join('')}</span></button>`}).join('');
-  const curL=les.find(l=>tMin(l.start)<=nm&&nm<=tMin(l.end));const nextL=les.filter(l=>tMin(l.start)>nm).sort((x,y)=>tMin(x.start)-tMin(y.start))[0];
+  const curL=act.find(l=>tMin(l.start)<=nm&&nm<=tMin(l.end));const nextL=act.filter(l=>tMin(l.start)>nm).sort((x,y)=>tMin(x.start)-tMin(y.start))[0];
   const inMin=m=>m>=60?`${Math.floor(m/60)} h${m%60?' '+m%60+' min':''}`:`${m} min`;
-  const nextUp=curL?`<button class="nextup now" style="--c:${mcol(mod(curL.moduleId))}" data-act="class-start" data-lesson="${curL.id}"><i></i><span>Läuft gerade: <b>${esc((mod(curL.moduleId)||{}).name||'Lektion')}</b> · noch ${inMin(tMin(curL.end)-nm)}</span><em>Mitschreiben →</em></button>`
-    :nextL?`<div class="nextup" style="--c:${mcol(mod(nextL.moduleId))}"><i></i><span>Als Nächstes: <b>${esc((mod(nextL.moduleId)||{}).name||'Lektion')}</b> um ${esc(nextL.start)} · in ${inMin(tMin(nextL.start)-nm)}</span></div>`
-    :`<div class="nextup quiet"><i></i><span>${les.length?'Für heute ist der Unterricht vorbei.':'Heute hast du keinen Unterricht.'}</span></div>`;
-  const sub=[les.length?`${les.length} ${les.length===1?'Lektion':'Lektionen'}`:'',todayT.length?`${todayT.length} ${todayT.length===1?'Abgabe':'Abgaben'} heute`:'',late.length?`<b>${late.length} überfällig</b>`:''].filter(Boolean);
+  const nextUp=curL?`<button class="nextup now" style="--c:${mcol(mod(curL.moduleId))}" data-act="class-start" data-lesson="${curL.id}" data-module="${curL.moduleId||''}"><i></i><span>Läuft gerade: <b>${esc(lname(curL))}</b> · noch ${inMin(tMin(curL.end)-nm)}</span><em>Mitschreiben →</em></button>`
+    :nextL?`<div class="nextup" style="--c:${mcol(mod(nextL.moduleId))}"><i></i><span>Als Nächstes: <b>${esc(lname(nextL))}</b> um ${esc(nextL.start)} · in ${inMin(tMin(nextL.start)-nm)}</span></div>`
+    :`<div class="nextup quiet"><i></i><span>${act.length?'Für heute ist der Unterricht vorbei.':'Heute hast du keinen Unterricht.'}</span></div>`;
+  const sub=[act.length?`${act.length} ${act.length===1?'Lektion':'Lektionen'}`:'',todayT.length?`${todayT.length} ${todayT.length===1?'Abgabe':'Abgaben'} heute`:'',late.length?`<b>${late.length} überfällig</b>`:''].filter(Boolean);
   return `<section class="hero-card"><div class="hero-glow" aria-hidden="true"></div>
     <div class="hero-top"><div class="hero"><span class="eyebrow">${d.toLocaleDateString('de-CH',{weekday:'long',day:'numeric',month:'long'})}</span><h1>${greet()}${S.settings.name?', '+esc(S.settings.name):''}.</h1>
       <p class="hero-sub">${sub.length?sub.join(' · '):'Nichts Dringendes heute. Gute Gelegenheit, etwas vorzuarbeiten.'}</p>${nextUp}</div>
@@ -964,9 +976,10 @@ function vHeute(){
   <div class="grid-2">
     <div class="stack">
       <section class="section"><div class="section-head"><h2>Heute im Unterricht</h2><button class="link" data-nav="woche">Stundenplan</button></div>
-        ${les.length?`<ol class="timeline">${les.map(l=>{const m=mod(l.moduleId);const past=tMin(l.end)<nm,now=tMin(l.start)<=nm&&nm<=tMin(l.end);
-          return `<li class="tl${past?' past':''}${now?' now':''}" style="--c:${mcol(m)}"><time>${esc(l.start||'')}</time><span class="rail"></span><div class="box"><div><b>${esc(m?m.name:'Lektion')}</b><small>${esc(l.start||'')}–${esc(l.end||'')}${l.room?' · '+esc(l.room):''}${now?' · läuft gerade':''}</small></div><span class="actions">${l.link?`<a class="btn small ghost" href="${esc(l.link)}" target="_blank" rel="noopener">Meeting</a>`:''}${(now||(tMin(l.start)-15<=nm&&nm<tMin(l.start)))?`<button class="btn small" data-act="class-start" data-lesson="${l.id}">Unterricht starten</button>`:`<button class="btn small ghost" data-act="lesson-note" data-module="${l.moduleId}" data-lesson="${l.id}">Notiz</button>`}</span></div></li>`}).join('')}</ol>`
-        :`<div class="list"><div class="empty">${S.lessons.length?'Heute keine Lektionen. ':'Noch kein Stundenplan erfasst. '}<button class="link" data-act="new" data-col="lessons">Lektion hinzufügen</button></div></div>`}
+        ${les.length?`<ol class="timeline">${les.map(l=>{const m=mod(l.moduleId);const past=tMin(l.end)<nm,now=!l.cancelled&&tMin(l.start)<=nm&&nm<=tMin(l.end);
+          const info=`<b>${esc(lname(l))}</b><small>${esc(l.start||'')}–${esc(l.end||'')}${l.room?' · '+esc(l.room):''}${l.cancelled?' · fällt aus':now?' · läuft gerade':''}</small>`;
+          return `<li class="tl${past?' past':''}${now?' now':''}${l.cancelled?' off':''}" style="--c:${mcol(m)}"><time>${esc(l.start||'')}</time><span class="rail"></span><div class="box">${l.cal?`<button class="tl-info" data-act="cal-ev" data-id="${l.id}">${info}</button>`:`<div>${info}</div>`}<span class="actions">${l.cancelled?'':`${l.link?`<a class="btn small ghost" href="${esc(l.link)}" target="_blank" rel="noopener">Meeting</a>`:''}${(now||(tMin(l.start)-15<=nm&&nm<tMin(l.start)))?`<button class="btn small" data-act="class-start" data-lesson="${l.id}" data-module="${l.moduleId||''}">Unterricht starten</button>`:`<button class="btn small ghost" data-act="lesson-note" data-module="${l.moduleId}" data-lesson="${l.id}">Notiz</button>`}`}</span></div></li>`}).join('')}</ol>`
+        :`<div class="list"><div class="empty">${hasSchedule()?'Heute keine Lektionen. ':'Noch kein Stundenplan erfasst. '}${hasSchedule()?'':'<button class="link" data-nav="einstellungen">Kalender-Abo verbinden</button> oder '}<button class="link" data-act="new" data-col="lessons">Lektion hinzufügen</button></div></div>`}
       </section>
       <section class="section"><div class="section-head"><h2>Als Nächstes</h2><button class="link" data-nav="auftraege">Alle Aufträge</button></div>
         <ul class="list">${late.length?'<li class="group-label">Überfällig</li>'+late.map(t=>taskRow(t)).join(''):''}
@@ -991,19 +1004,19 @@ function vHeute(){
 function vWoche(){
   const mon=mondayOf(UI.weekOffset);const sun=addDays(mon,6);const td=today();
   const kw=(()=>{const d=new Date(Date.UTC(mon.getFullYear(),mon.getMonth(),mon.getDate()+3));const y=new Date(Date.UTC(d.getUTCFullYear(),0,4));return 1+Math.round(((d-y)/864e5-3+((y.getUTCDay()+6)%7))/7)})();
-  const days=[...Array(7)].map((_,i)=>{const dd=addDays(mon,i);const ds=iso(dd);const les=lessonsOn(i+1);const ts=S.tasks.filter(t=>t.due===ds).sort(byDue);
+  const days=[...Array(7)].map((_,i)=>{const dd=addDays(mon,i);const ds=iso(dd);const les=lessonsOnDate(ds);const ts=S.tasks.filter(t=>t.due===ds).sort(byDue);
     if(i>=5&&!les.length&&!ts.length)return '';
     return `<div class="day${ds===td?' today':''}"><header><b>${WD[i]}</b><span>${fmtShort(ds)}</span></header><div class="items">
-      ${les.map(l=>{const m=mod(l.moduleId);return `<button class="lesson" style="--c:${mcol(m)}" data-act="edit" data-col="lessons" data-id="${l.id}"><b>${esc(m?m.name:'Lektion')}</b><small>${esc(l.start||'')}–${esc(l.end||'')}${l.room?' · '+esc(l.room):''}</small></button>`}).join('')}
+      ${les.map(l=>{const m=mod(l.moduleId);return `<button class="lesson${l.cancelled?' off':''}${l.cal&&!m?' nomod':''}" style="--c:${mcol(m)}" ${l.cal?`data-act="cal-ev" data-id="${l.id}"`:`data-act="edit" data-col="lessons" data-id="${l.id}"`}><b>${esc(lname(l))}</b><small>${esc(l.start||'')}–${esc(l.end||'')}${l.room?' · '+esc(l.room):''}${l.cancelled?' · fällt aus':''}</small></button>`}).join('')}
       ${ts.map(t=>`<button class="dl${isOpen(t)?'':' done'}" style="--c:${mcol(mod(t.moduleId))}" data-act="edit" data-col="tasks" data-id="${t.id}"><i></i><span>${esc(t.kind||'Auftrag')}: ${esc(t.title)}</span></button>`).join('')}
       ${!les.length&&!ts.length?'<span class="muted" style="font-size:.8rem;padding:4px">Frei</span>':''}
     </div></div>`}).join('');
   return `<div class="head"><div><span class="eyebrow">KW ${kw} · ${fmtDate(iso(mon))} – ${fmtDate(iso(sun))}</span><h1>Woche</h1></div>
     <div class="actions"><div class="seg"><button data-act="wk" data-d="-1" aria-label="Vorherige Woche">←</button><button data-act="wk" data-d="0" aria-pressed="${UI.weekOffset===0}">Diese Woche</button><button data-act="wk" data-d="1" aria-label="Nächste Woche">→</button></div>
     <button class="btn" data-act="new" data-col="lessons">+ Lektion</button></div></div>
-  ${!S.lessons.length?`<div class="notice"><h2>Stundenplan erfassen</h2><p>Trag deine wöchentlichen Lektionen ein (Modul, Wochentag, Zeit, Raum). Dann zeigt dir «Heute», was ansteht, und du startest die passende Notiz mit einem Klick.</p><button class="btn" data-act="new" data-col="lessons">Erste Lektion hinzufügen</button></div>`:''}
+  ${!hasSchedule()?`<div class="notice"><h2>Stundenplan erfassen</h2><p>Verbinde das Kalender-Abo der Schule, dann erscheinen alle Unterrichtsblöcke automatisch. Oder trag deine wöchentlichen Lektionen von Hand ein (Modul, Wochentag, Zeit, Raum).</p><div class="actions"><button class="btn" data-nav="einstellungen">Kalender-Abo verbinden</button><button class="btn ghost" data-act="new" data-col="lessons">Lektion von Hand</button></div></div>`:''}
   <div class="week" style="--n:${days.split('class="day').length-1||7}">${days}</div>
-  <p class="hint">Lektionen wiederholen sich jede Woche. Abgaben und Prüfungen erscheinen am Fälligkeitsdatum. Ein Klick öffnet den Eintrag.</p>`;
+  <p class="hint">${calAll().length?'Unterrichtsblöcke kommen aus deinem Kalender-Abo, von Hand erfasste Lektionen wiederholen sich jede Woche.':'Lektionen wiederholen sich jede Woche.'} Abgaben und Prüfungen erscheinen am Fälligkeitsdatum. Ein Klick öffnet den Eintrag.</p>`;
 }
 
 function vModules(){
@@ -1021,6 +1034,7 @@ function vModule(m){
   const ns=sortNotes(S.notes.filter(n=>n.moduleId===m.id));
   const les=S.lessons.filter(l=>l.moduleId===m.id).sort((x,y)=>x.weekday-y.weekday||tMin(x.start)-tMin(y.start));
   const mins=S.sessions.filter(s=>s.moduleId===m.id).reduce((a,s)=>a+(s.minutes||0),0);
+  const td=today();const upc=calAll().filter(it=>it.d>=td&&calMod(it)===m.id).slice(0,6).map(calLesson);
   return `<div class="head"><div><button class="link" data-act="back-modules">← Alle Module</button><span class="eyebrow" style="margin-top:8px"><span class="chip" style="--c:${mcol(m)}">${esc(m.code||'Modul')}</span>${m.semester?' · '+esc(m.semester):''}${m.teacher?' · '+esc(m.teacher):''}</span><h1>${esc(m.name)}</h1>
     ${les.length?`<span class="muted" style="font-size:.88rem">${les.map(l=>`${WD[l.weekday-1]} ${esc(l.start||'')}${l.room?' ('+esc(l.room)+')':''}`).join(' · ')}</span>`:''}</div>
     <div class="actions"><button class="btn ghost" data-act="edit" data-col="modules" data-id="${m.id}">Bearbeiten</button><button class="btn ghost" data-act="lesson-note" data-module="${m.id}">Notiz für heute</button><button class="btn" data-act="class-start" data-module="${m.id}">Unterricht starten</button></div></div>
@@ -1047,7 +1061,7 @@ function vModule(m){
           <div class="whatif">Note <input class="inp num" id="wi-v" type="number" min="1" max="6" step="0.1" value="${pass()}" inputmode="decimal" data-mod="${m.id}"> mit Gewicht <input class="inp num" id="wi-w" type="number" min="0.25" step="0.25" value="1" data-mod="${m.id}"> → <b class="num" id="wi-r">${whatIf(m.id,pass(),1)}</b></div></div>
       </section>
       <section class="section"><div class="section-head"><h2>Stundenplan</h2><button class="link" data-act="new" data-col="lessons" data-module="${m.id}">+ Lektion</button></div>
-        <ul class="list">${les.map(l=>`<li><button class="note-item" data-act="edit" data-col="lessons" data-id="${l.id}"><b>${WDL[l.weekday-1]}</b><small><span class="num">${esc(l.start||'')}–${esc(l.end||'')}</span>${l.room?`<span>${esc(l.room)}</span>`:''}</small></button></li>`).join('')||'<li class="empty">Keine Lektionen erfasst.</li>'}</ul></section>
+        <ul class="list">${upc.length?'<li class="group-label">Nächste Termine aus dem Kalender</li>'+upc.map(l=>`<li><button class="note-item" data-act="cal-ev" data-id="${l.id}"><b>${WD[dow(parse(l.date))-1]}, ${fmtDate(l.date)}${l.cancelled?' · fällt aus':''}</b><small><span class="num">${esc(l.start)}–${esc(l.end)}</span>${l.room?`<span>${esc(l.room)}</span>`:''}</small></button></li>`).join(''):''}${les.length&&upc.length?'<li class="group-label">Wöchentlich</li>':''}${les.map(l=>`<li><button class="note-item" data-act="edit" data-col="lessons" data-id="${l.id}"><b>${WDL[l.weekday-1]}</b><small><span class="num">${esc(l.start||'')}–${esc(l.end||'')}</span>${l.room?`<span>${esc(l.room)}</span>`:''}</small></button></li>`).join('')}${!les.length&&!upc.length?'<li class="empty">Keine Lektionen erfasst.</li>':''}</ul></section>
     </div>
   </div>`;
 }
@@ -1195,7 +1209,7 @@ function vNotes(){
 }
 const edKey=n=>`${n.id}|${UI.noteMode}|${UI.notePane}|${UI.cls&&UI.cls.noteId===n.id?1:0}|${UI.noteAside?1:0}`;
 function classBar(n){
-  const c=UI.cls;const l=S.lessons.find(x=>x.id===c.lessonId);const m=mod(n.moduleId);
+  const c=UI.cls;const l=findLesson(c.lessonId);const m=mod(n.moduleId);
   return `<div class="classbar"><span class="live-pill">Live</span><span class="cb-title">${m?chip(m):''} ${esc(m?m.name:'Unterricht')}${l?` <span class="muted num">${esc(l.start)}–${esc(l.end)}</span>`:''}</span>
     <span class="num cb-clock" id="clsClock"></span>
     <span class="cb-links">${l&&l.link?`<a class="btn small" href="${esc(l.link)}" target="_blank" rel="noopener">Meeting öffnen</a>`:''}${l&&l.materials?`<a class="btn small ghost" href="${esc(l.materials)}" target="_blank" rel="noopener">Unterlagen</a>`:''}</span>
@@ -1304,11 +1318,215 @@ function pickNoteSheet(moduleId){
     <div class="form-actions"><span></span><div><button type="button" class="btn ghost" data-act="close">Abbrechen</button><button class="btn">Anlegen</button></div></div></form>`);
 }
 
+/* ---------- Kalender-Abo (ICS): Unterrichtsblöcke aus dem Schulkalender ---------- */
+const CAL={busy:false,err:'',tried:0,key:'',items:[],byDate:{},from:'',to:'',modKey:'',auto:{}};
+const CAL_PROXY='https://api.allorigins.win/raw?url={url}';
+const hsh=s=>{let h=5381;for(let i=0;i<s.length;i++)h=((h*33)^s.charCodeAt(i))>>>0;return h.toString(36)};
+const calKey=t=>String(t||'').trim().toLowerCase().replace(/\s+/g,' ');
+const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const hm=d=>String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+function calData(){
+  const k=S.cal.map(c=>c.id+'@'+(c.at||0)+'#'+((c.items||[]).length)).join('|');
+  if(k===CAL.key)return CAL;
+  CAL.key=k;CAL.items=S.cal.slice().sort((a,b)=>(a.part||0)-(b.part||0)).flatMap(c=>c.items||[]);
+  CAL.byDate={};for(const it of CAL.items)(CAL.byDate[it.d]=CAL.byDate[it.d]||[]).push(it);
+  const ds=CAL.items.map(i=>i.d).sort();CAL.from=ds[0]||'';CAL.to=ds[ds.length-1]||'';
+  return CAL;
+}
+const calAll=()=>calData().items;
+/* Modul automatisch erkennen: Kürzel als eigenes Wort oder Modulname im Titel/Beschreibung */
+function calAutoMod(it){
+  const mk=S.modules.map(m=>m.id+(m.name||'')+(m.code||'')+(m.archived?1:0)).join('|');
+  if(mk!==CAL.modKey){CAL.modKey=mk;CAL.auto={}}
+  const ck=it.t+'\u0001'+(it.x||'').slice(0,200);if(ck in CAL.auto)return CAL.auto[ck];
+  const title=it.t.toLowerCase(),hay=(it.t+' '+(it.x||'')).toLowerCase();let best='',bs=0;
+  for(const m of S.modules){if(m.archived)continue;const nm=(m.name||'').trim().toLowerCase(),cd=(m.code||'').trim().toLowerCase();let sc=0;
+    if(nm.length>=3&&title.includes(nm))sc=40+nm.length;else if(nm.length>=3&&hay.includes(nm))sc=10+nm.length;
+    if(cd.length>=2){const re=new RegExp('(^|[^a-z0-9äöüß])'+reEsc(cd)+'($|[^a-z0-9äöüß])','i');if(re.test(title))sc=Math.max(sc,60+cd.length);else if(re.test(hay))sc=Math.max(sc,20+cd.length)}
+    if(sc>bs){bs=sc;best=m.id}}
+  return CAL.auto[ck]=best;
+}
+/* null = ignoriert, '' = ohne Modul */
+function calMod(it){const v=(S.settings.calMap||{})[calKey(it.t)];if(v==='-')return null;if(v&&mod(v))return v;return calAutoMod(it)}
+function calLink(it){const m=((it.r||'')+' '+(it.x||'')).match(/https?:\/\/[^\s<>"]*(?:teams\.microsoft|teams\.live|zoom\.us|webex|meet\.google|whereby)[^\s<>"]*/i);return m?m[0]:''}
+function calLesson(it){const mid=calMod(it);if(mid===null)return null;
+  return {id:'cal:'+it.d+':'+it.s.replace(':','')+':'+hsh(calKey(it.t)),cal:true,moduleId:mid,title:it.t,start:it.s,end:it.e,room:it.r||'',link:calLink(it),desc:it.x||'',cancelled:!!it.c,date:it.d}}
+const calOn=ds=>(calData().byDate[ds]||[]).map(calLesson).filter(Boolean);
+const calCovers=ds=>{const c=calData();return !!c.from&&ds>=c.from&&ds<=c.to};
+/* Lektionen eines Datums: wöchentliche Lektionen + Kalenderblöcke (wo der Kalender gilt, ersetzt er die Wochenlektionen) */
+function lessonsOnDate(ds){
+  const hide=S.settings.calHide!==false&&calCovers(ds);
+  const wk=hide?[]:lessonsOn(dow(parse(ds)));
+  return wk.concat(calOn(ds).filter(l=>!(l.moduleId&&mod(l.moduleId)?.archived))).sort((a,b)=>tMin(a.start)-tMin(b.start));
+}
+const hasSchedule=()=>S.lessons.length>0||calAll().length>0;
+function findLesson(id){if(!id)return null;const l=S.lessons.find(x=>x.id===id);if(l)return l;if(String(id).startsWith('cal:'))return calOn(String(id).split(':')[1]).find(x=>x.id===id)||null;return null}
+const lname=l=>{const m=mod(l.moduleId);return m?m.name:(l.title||'Lektion')};
+
+/* ICS lesen */
+function icsLines(txt){
+  const lines=String(txt).replace(/\r\n?/g,'\n').replace(/\n[ \t]/g,'').split('\n');const evs=[];let cur=null,skip=0;
+  for(const ln of lines){
+    if(!ln)continue;const U=ln.toUpperCase();
+    if(U==='BEGIN:VEVENT'){cur={};skip=0;continue}
+    if(U==='END:VEVENT'){if(cur)evs.push(cur);cur=null;continue}
+    if(!cur)continue;
+    if(U.startsWith('BEGIN:')){skip++;continue}
+    if(U.startsWith('END:')){skip=Math.max(0,skip-1);continue}
+    if(skip)continue;
+    let q=false,i=-1;for(let k=0;k<ln.length;k++){const ch=ln[k];if(ch==='"')q=!q;else if(ch===':'&&!q){i=k;break}}
+    if(i<0)continue;
+    const head=ln.slice(0,i),val=ln.slice(i+1);const parts=head.split(';');const N=parts[0].toUpperCase();const p={};
+    for(const x of parts.slice(1)){const j=x.indexOf('=');if(j>0)p[x.slice(0,j).toUpperCase()]=x.slice(j+1).replace(/^"|"$/g,'')}
+    if(N==='EXDATE'){(cur.EXDATE=cur.EXDATE||[]).push(...val.split(',').map(v=>({v,p})));continue}
+    cur[N]={v:val,p};
+  }
+  return evs;
+}
+const icsText=s=>String(s||'').replace(/\\n/gi,'\n').replace(/\\([,;\\])/g,'$1').trim();
+function tzOffset(ts,tz){try{const f=new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  const o={};for(const x of f.formatToParts(new Date(ts)))o[x.type]=x.value;return Date.UTC(+o.year,o.month-1,+o.day,+o.hour%24,+o.minute,+o.second)-ts}catch{return null}}
+function icsDate(o){
+  if(!o)return null;const m=String(o.v).trim().match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?/);if(!m)return null;
+  const Y=+m[1],Mo=m[2]-1,D=+m[3];
+  if(!m[4])return {date:new Date(Y,Mo,D),allDay:true};
+  const h=+m[4],mi=+m[5];
+  if(m[7])return {date:new Date(Date.UTC(Y,Mo,D,h,mi)),allDay:false};
+  const tz=o.p&&o.p.TZID;
+  if(tz){const g=Date.UTC(Y,Mo,D,h,mi);let off=tzOffset(g,tz);if(off!=null){off=tzOffset(g-off,tz)??off;return {date:new Date(g-off),allDay:false}}}
+  return {date:new Date(Y,Mo,D,h,mi),allDay:false}; // ohne Zeitzone: Ortszeit
+}
+function icsDur(s){const m=String(s).match(/^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?/);if(!m)return 0;
+  return ((+m[2]||0)*7*864e5+(+m[3]||0)*864e5+(+m[4]||0)*36e5+(+m[5]||0)*6e4+(+m[6]||0)*1e3)*(m[1]==='-'?-1:1)}
+function icsExpand(st,rule,to){
+  const R={};for(const x of rule.split(';')){const [k,v]=x.split('=');if(k)R[k.toUpperCase()]=v||''}
+  const iv=Math.max(1,parseInt(R.INTERVAL)||1),cnt=R.COUNT?parseInt(R.COUNT):Infinity;
+  const un=R.UNTIL?icsDate({v:R.UNTIL,p:{}}):null;const until=un?(un.allDay?un.date.getTime()+864e5-1:un.date.getTime()):Infinity;
+  const H=st.getHours(),M=st.getMinutes(),out=[];let n=0;const mk=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate(),H,M);
+  const stop=d=>d.getTime()>until||n>=cnt||d.getTime()>to;
+  if(R.FREQ==='WEEKLY'){
+    const days=R.BYDAY?R.BYDAY.split(',').map(x=>['MO','TU','WE','TH','FR','SA','SU'].indexOf(x.slice(-2).toUpperCase())+1).filter(x=>x>0).sort((a,b)=>a-b):[dow(st)];
+    let wk=addDays(new Date(st.getFullYear(),st.getMonth(),st.getDate()),-(dow(st)-1));
+    for(let g=0;g<800;g++){for(const wd of days){const d=mk(addDays(wk,wd-1));if(d<st)continue;if(stop(d))return out;n++;out.push(d)}wk=addDays(wk,7*iv)}
+  }else if(R.FREQ==='DAILY'){let d=new Date(st);for(let g=0;g<4000&&!stop(d);g++){n++;out.push(d);d=mk(addDays(d,iv))}}
+  else if(R.FREQ==='MONTHLY'&&!R.BYDAY){for(let g=0;g<200;g++){const d=new Date(st.getFullYear(),st.getMonth()+g*iv,st.getDate(),H,M);if(d.getDate()!==st.getDate())continue;if(stop(d))break;n++;out.push(d)}}
+  else out.push(st);
+  return out;
+}
+function icsEvents(txt){
+  if(!/BEGIN:VCALENDAR/i.test(String(txt)))throw new Error('Das ist keine Kalenderdatei (ICS).');
+  const raw=icsLines(txt);const from=addDays(new Date(),-180).getTime(),to=addDays(new Date(),400).getTime();
+  const ovr=new Set();for(const e of raw)if(e['RECURRENCE-ID']){const r=icsDate(e['RECURRENCE-ID']);if(r)ovr.add((e.UID?.v||'')+'|'+r.date.getTime())}
+  const out=[],seen=new Set();
+  for(const e of raw){
+    const st=icsDate(e.DTSTART);if(!st||st.allDay)continue; // ganztägige Einträge (Ferien, Feiertage) sind keine Unterrichtsblöcke
+    let dur=0;const en=icsDate(e.DTEND);if(en&&!en.allDay)dur=en.date-st.date;else if(e.DURATION)dur=icsDur(e.DURATION.v);if(!(dur>0))dur=0;
+    const uid=e.UID?.v||'';const rec=!!e.RRULE&&!e['RECURRENCE-ID'];
+    const base={t:icsText(e.SUMMARY?.v).slice(0,200)||'Termin',r:icsText(e.LOCATION?.v).slice(0,200),x:icsText(e.DESCRIPTION?.v).slice(0,600),c:/CANCELLED/i.test(e.STATUS?.v||'')?1:0};
+    const ex=new Set((e.EXDATE||[]).map(x=>{const d=icsDate(x);return d?(d.allDay?'d'+iso(d.date):d.date.getTime()):0}));
+    for(const s of rec?icsExpand(st.date,e.RRULE.v,to):[st.date]){
+      const ms=s.getTime();if(ms<from||ms>to)continue;if(ex.has(ms)||ex.has('d'+iso(s)))continue;if(rec&&ovr.has(uid+'|'+ms))continue;
+      let end=new Date(ms+dur);if(iso(end)!==iso(s))end=new Date(s.getFullYear(),s.getMonth(),s.getDate(),23,59);
+      const it={...base,d:iso(s),s:hm(s),e:hm(end)};if(!base.x)delete it.x;if(!base.r)delete it.r;if(!base.c)delete it.c;
+      const k=it.d+it.s+it.t;if(seen.has(k))continue;seen.add(k);out.push(it);
+    }
+  }
+  return out.sort((a,b)=>a.d.localeCompare(b.d)||a.s.localeCompare(b.s));
+}
+
+/* Abrufen und speichern */
+const calNormUrl=u=>String(u||'').trim().replace(/^webcals?:\/\//i,'https://');
+function calProxyUrl(u){const p=(S.settings.calProxy||'').trim();if(!p)return '';return p.includes('{url}')?p.replace('{url}',encodeURIComponent(u)):p+encodeURIComponent(u)}
+async function calFetchText(url){
+  const u=calNormUrl(url);const tries=[u];const px=calProxyUrl(u);if(px)tries.push(px);let err='blocked';
+  for(const t of tries){
+    try{const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),20000);const r=await fetch(t,{cache:'no-store',signal:ctl.signal});clearTimeout(tm);
+      if(!r.ok){err='HTTP '+r.status;continue}const txt=await r.text();if(/BEGIN:VCALENDAR/i.test(txt))return txt;err='Die Adresse liefert keinen Kalender.'}
+    catch{err=t===u&&!px?'blocked':'Der Abruf ist fehlgeschlagen. Prüfe die Internetverbindung.'}
+  }
+  throw new Error(err);
+}
+async function calStore(items){
+  const chunks=[];let cur=[],len=0;
+  for(const it of items){const l=JSON.stringify(it).length+1;if(len+l>150000&&cur.length){chunks.push(cur);cur=[];len=0}cur.push(it);len+=l}
+  chunks.push(cur);const at=Date.now();const ids=chunks.map((_,i)=>'cal'+i);
+  for(let i=0;i<chunks.length;i++)await save('cal',{id:ids[i],part:i,items:chunks[i],at},true);
+  for(const c of S.cal.slice())if(!ids.includes(c.id))await remove('cal',c.id);
+}
+function calStatText(){
+  const n=calAll().length;const c=calData();const st=S.settings;
+  if(CAL.busy)return 'Kalender wird abgerufen…';
+  let t=n?`${n} Termine von ${fmtDate(c.from)} bis ${fmtDate(c.to)}`:'Noch keine Termine übernommen.';
+  if(n&&st.calAt)t+=`, zuletzt aktualisiert am ${new Date(st.calAt).toLocaleString('de-CH',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}${st.calSrc==='file'?' (aus Datei)':''}`;
+  if(n)t+='.';
+  if(CAL.err==='blocked')t+=' <b class="danger-txt">Der Browser darf den Kalender nicht direkt laden (der Server der Schule erlaubt das nicht).</b> Trag unten einen Proxy ein oder importiere die ICS-Datei.';
+  else if(CAL.err)t+=` <b class="danger-txt">${esc(CAL.err)}</b>`;
+  return t;
+}
+function calUi(){const s=$('#calStat');if(s)s.innerHTML=calStatText();const b=$('[data-act="cal-sync"]');if(b){b.disabled=CAL.busy;b.textContent=CAL.busy?'Rufe ab…':'Jetzt abrufen'}}
+async function calSync(manual){
+  const url=S.settings.calUrl;if(!url||CAL.busy)return;CAL.busy=true;CAL.err='';CAL.tried=Date.now();calUi();
+  try{const items=icsEvents(await calFetchText(url));await calStore(items);CAL.busy=false;await saveSettings({calAt:Date.now(),calSrc:'url'});
+    if(manual)toast(`${items.length} Termine aus dem Kalender übernommen.`)}
+  catch(e){CAL.err=e.message||'Abruf fehlgeschlagen.';if(manual)toast(CAL.err==='blocked'?'Kalender blockiert: Proxy eintragen oder ICS-Datei importieren.':CAL.err)}
+  finally{CAL.busy=false;if(UI.view==='einstellungen')render();else calUi()}
+}
+async function calImportFile(f){
+  try{const items=icsEvents(await f.text());await calStore(items);CAL.err='';await saveSettings({calAt:Date.now(),calSrc:'file'});toast(`${items.length} Termine aus «${f.name}» übernommen.`)}
+  catch(e){toast(e.message||'Die Datei konnte nicht gelesen werden.')}
+}
+function calAuto(){ // alle 3 Stunden still im Hintergrund aktualisieren
+  if(!S.settings.calUrl||CAL.busy||document.hidden)return;if(db&&COLS.some(c=>!S.loaded[c]))return;
+  if(Date.now()-(S.settings.calAt||0)<3*36e5||Date.now()-CAL.tried<30*6e4)return;calSync(false);
+}
+setTimeout(calAuto,2500);setInterval(calAuto,60000);
+/* Zuordnung Kalendertitel → Modul */
+function calGroups(){
+  const g={};const td=today();
+  for(const it of calAll()){const k=calKey(it.t);const x=g[k]||(g[k]={k,t:it.t,n:0,next:'',it});x.n++;if(it.d>=td&&(!x.next||it.d<x.next))x.next=it.d}
+  return Object.values(g).sort((a,b)=>(a.next||'9999').localeCompare(b.next||'9999')||a.t.localeCompare(b.t,'de'));
+}
+function calMapOpts(k,it){
+  const v=(S.settings.calMap||{})[k]||'';const am=mod(calAutoMod(it));
+  return `<option value="">${am?'Automatisch: '+esc(mlabel(am)):'Kein Modul'}</option>${activeMods().map(m=>`<option value="${m.id}"${v===m.id?' selected':''}>${esc(m.code?m.code+' – '+m.name:m.name)}</option>`).join('')}<option value="-"${v==='-'?' selected':''}>Ignorieren (nicht anzeigen)</option><option value="+new">+ Neues Modul anlegen…</option>`;
+}
+async function calSetMap(k,v){const map={...(S.settings.calMap||{})};if(v)map[k]=v;else delete map[k];await saveSettings({calMap:map})}
+function calSection(){
+  const st=S.settings;const n=calAll().length;
+  return `<section class="card card-pad section" id="calSec"><h2>Kalender-Abo</h2>
+    <p class="hint">Übernimmt die Unterrichtsblöcke direkt aus dem Kalender der Schule. Füge den Abo-Link ein (ICS oder webcal). Der Planer aktualisiert ihn alle drei Stunden von selbst.</p>
+    <div class="field"><label for="calUrl">Abo-Link</label><input id="calUrl" type="url" inputmode="url" autocomplete="off" spellcheck="false" value="${esc(st.calUrl||'')}" placeholder="https://… oder webcal://…"></div>
+    <p class="hint" id="calStat">${calStatText()}</p>
+    <div class="actions"><button class="btn" data-act="cal-sync"${st.calUrl?'':' disabled'}>Jetzt abrufen</button><label class="btn ghost" for="calFile" style="cursor:pointer">ICS-Datei importieren</label><input type="file" id="calFile" accept=".ics,text/calendar" hidden>${n?'<button class="btn ghost" data-act="cal-clear">Termine entfernen</button>':''}</div>
+    <label class="check field"><input type="checkbox" id="calHide"${st.calHide!==false?' checked':''}> Im Zeitraum des Kalenders nur Kalenderblöcke zeigen (wöchentliche Lektionen ausblenden)</label>
+    <details class="cal-more"${CAL.err==='blocked'||st.calProxy?' open':''}><summary>Wenn der Abruf blockiert wird</summary>
+      <p class="hint">Browser dürfen Kalender von fremden Servern nur laden, wenn der Server das erlaubt. Sonst hilft ein Proxy, der den Kalender weiterreicht. Achtung: Der Proxy sieht deinen Abo-Link und den Stundenplan. Am sichersten ist ein eigener Proxy (Anleitung im README) oder der Import der ICS-Datei.</p>
+      <div class="field"><label for="calProxy">Proxy-Adresse ({url} wird durch den Abo-Link ersetzt)</label><input id="calProxy" type="url" autocomplete="off" spellcheck="false" value="${esc(st.calProxy||'')}" placeholder="${CAL_PROXY}"></div>
+      <div class="actions"><button class="btn ghost small" data-act="cal-proxy">Öffentlichen Proxy eintragen</button>${st.calProxy?'<button class="btn ghost small" data-act="cal-proxy-off">Proxy entfernen</button>':''}</div></details>
+  </section>`;
+}
+function calMapSection(){
+  const gs=calGroups();if(!gs.length)return '';
+  return `<section class="card card-pad section"><h2>Kalender den Modulen zuordnen</h2>
+    <p class="hint">Jeder Titel aus dem Kalender wird einem Modul zugeordnet. «Automatisch» erkennt das Modul am Kürzel oder Namen. Ignorierte Titel erscheinen nicht im Stundenplan.</p>
+    <div class="cal-map">${gs.map(g=>{const m=mod(calMod(g.it)||'');const ign=calMod(g.it)===null;return `<div class="cal-row${ign?' ign':''}" style="--c:${mcol(m)}"><div><b>${esc(g.t)}</b><small>${g.n} ${g.n===1?'Termin':'Termine'}${g.next?' · nächster '+fmtDate(g.next):''}</small></div><select class="inp calmap" data-key="${esc(g.k)}" data-title="${esc(g.t)}" aria-label="Modul für ${esc(g.t)}">${calMapOpts(g.k,g.it)}</select></div>`}).join('')}</div></section>`;
+}
+function calSheet(id){
+  const l=findLesson(id);if(!l)return;const k=calKey(l.title);const it=(calData().byDate[l.date]||[]).find(x=>calKey(x.t)===k&&x.s===l.start)||{t:l.title};
+  const d=parse(l.date);
+  openSheet(`<div class="pad"><h2>${esc(l.title)}</h2>
+    <p class="hint">${WDL[dow(d)-1]}, ${fmtDate(l.date)} · <span class="num">${esc(l.start)}–${esc(l.end)}</span>${l.room?' · '+esc(l.room):''}${l.cancelled?' · <span class="pill bad">fällt aus</span>':''}</p>
+    ${l.desc?`<p class="hint" style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(l.desc)}</p>`:''}
+    <div class="field"><label for="calOne">Modul (gilt für alle Termine mit diesem Titel)</label><select id="calOne" class="calmap" data-key="${esc(k)}" data-title="${esc(l.title)}">${calMapOpts(k,it)}</select></div>
+    <p class="hint">Aus dem Kalender-Abo. Zeit und Raum änderst du im Kalender der Schule.</p>
+    <div class="form-actions"><span>${l.link?`<a class="btn ghost" href="${esc(l.link)}" target="_blank" rel="noopener">Meeting</a>`:''}</span><div><button class="btn ghost" data-act="lesson-note" data-module="${l.moduleId}" data-lesson="${l.id}">Notiz</button><button class="btn" data-act="class-start" data-lesson="${l.id}" data-module="${l.moduleId}">Unterricht starten</button></div></div></div>`);
+}
+
 /* ---------- Unterrichtsmodus ---------- */
 UI.cls=LS.get('cls',null);
-function lessonNow(){const nm=nowMin();return lessonsOn(dow(new Date())).find(l=>tMin(l.start)-15<=nm&&nm<=tMin(l.end))}
+function lessonNow(){const nm=nowMin();return lessonsOnDate(today()).find(l=>!l.cancelled&&tMin(l.start)-15<=nm&&nm<=tMin(l.end))}
 async function startClass(lessonId,moduleId){
-  const l=S.lessons.find(x=>x.id===lessonId);const mid=moduleId||(l&&l.moduleId)||'';
+  const l=findLesson(lessonId);const mid=moduleId||(l&&l.moduleId)||'';
   let nid=sortNotes(S.notes.filter(n=>n.moduleId===mid&&n.date===today()&&mid))[0]?.id;
   if(!nid)nid=await createNote({moduleId:mid,lessonId:lessonId||''});
   UI.cls={noteId:nid,lessonId:lessonId||'',start:Date.now()};LS.set('cls',UI.cls);
@@ -1326,10 +1544,10 @@ function classSheet(){
     ${oq.length?`<p class="hint">${oq.length} offene ${oq.length===1?'Frage':'Fragen'} bleiben in der Notiz markiert und erscheinen auf «Heute».</p>`:''}
     <div class="form-actions"><button type="button" class="btn ghost" data-act="close">Weiter mitschreiben</button><button class="btn">Abschliessen</button></div></form>`);
 }
-function nextLessonDate(mid){const ls=S.lessons.filter(l=>l.moduleId===mid);if(!ls.length)return '';for(let i=1;i<=14;i++){const d=addDays(new Date(),i);if(ls.some(l=>Number(l.weekday)===dow(d)))return iso(d)}return ''}
+function nextLessonDate(mid){if(!mid)return '';for(let i=1;i<=60;i++){const ds=iso(addDays(new Date(),i));if(lessonsOnDate(ds).some(l=>l.moduleId===mid&&!l.cancelled))return ds}return ''}
 function tickClass(){
   const c=$('#clsClock');if(!c||!UI.cls)return;
-  const el=Math.floor((Date.now()-UI.cls.start)/60000);const l=S.lessons.find(x=>x.id===UI.cls.lessonId);
+  const el=Math.floor((Date.now()-UI.cls.start)/60000);const l=findLesson(UI.cls.lessonId);
   let txt=`seit ${fmtMin(el)}`;if(l){const rem=tMin(l.end)-nowMin();txt+=rem>0?` · noch ${fmtMin(rem)}`:' · Lektion vorbei'}
   c.textContent=txt;
 }
@@ -2008,7 +2226,7 @@ function vLernzeit(){
 }
 
 function vSettings(){
-  const counts=COLS.map(c=>`${S[c].length} ${({modules:'Module',tasks:'Aufträge',grades:'Noten',notes:'Notizen',lessons:'Lektionen',sessions:'Lerneinheiten',boards:'Whiteboard-Teile',media:'Bilder',reviews:'Kartenstände',files:'Dateien'})[c]}`).join(' · ');
+  const counts=COLS.filter(c=>c!=='cal').map(c=>`${S[c].length} ${({modules:'Module',tasks:'Aufträge',grades:'Noten',notes:'Notizen',lessons:'Lektionen',sessions:'Lerneinheiten',boards:'Whiteboard-Teile',media:'Bilder',reviews:'Kartenstände',files:'Dateien'})[c]}`).join(' · ')+` · ${calAll().length} Kalendertermine`;
   return `<div class="head"><div><span class="eyebrow">Studienplaner</span><h1>Einstellungen</h1></div></div>
   <div class="grid-2">
     <div class="stack">
@@ -2016,6 +2234,8 @@ function vSettings(){
         <p class="hint">Voreingestellt sind übliche HF-Regeln. Passe sie an dein Reglement an.</p>
         <div class="row2"><div class="field"><label for="rnd">Modulnote runden auf</label><select id="rnd"><option value="0.1">Zehntel (4.3)</option><option value="0.5">Halbe (4.5)</option><option value="exakt">nicht runden</option></select></div>
         <div class="field"><label for="pss">Genügend ab</label><input id="pss" type="number" min="1" max="6" step="0.1" value="${pass()}"></div></div></section>
+      ${calSection()}
+      ${calMapSection()}
       <section class="card card-pad section"><h2>Persönlich</h2>
         <div class="field"><label for="uname">Dein Vorname (für die Begrüssung)</label><input id="uname" type="text" maxlength="40" autocomplete="given-name" value="${esc(S.settings.name||'')}"></div></section>
       <section class="card card-pad section"><h2>Fokus-Timer</h2>
@@ -2110,6 +2330,13 @@ document.addEventListener('change',async e=>{
   else if(id==='uname'){saveSettings({name:e.target.value.trim().slice(0,40)})}
   else if(id==='fmin'){const v=parseInt(e.target.value);if(v>=5&&v<=120)saveSettings({focusMin:v})}
   else if(id==='tmod')LS.set('tmod',e.target.value);
+  else if(id==='calUrl'){const v=e.target.value.trim();CAL.err='';await saveSettings({calUrl:v});if(v)calSync(true)}
+  else if(id==='calProxy'){CAL.err='';await saveSettings({calProxy:e.target.value.trim()})}
+  else if(id==='calHide')saveSettings({calHide:e.target.checked});
+  else if(id==='calFile'){const f=e.target.files[0];e.target.value='';if(f)await calImportFile(f)}
+  else if(e.target.classList.contains('calmap')){const k=e.target.dataset.key,v=e.target.value;
+    if(v==='+new'){UI.calPending=k;openForm('modules',{name:e.target.dataset.title.slice(0,80)});return}
+    if(e.target.id==='calOne')closeSheet();await calSetMap(k,v);toast('Zuordnung gespeichert.')}
   else if(e.target.dataset.cb!==undefined){
     const ta=$('#ne-body');const idx=Number(e.target.dataset.cb);let k=-1;
     ta.value=ta.value.split('\n').map(l=>{const m=l.match(/^(\s*[-*] \[)( |x|X)(\].*)/);if(m&&++k===idx)return m[1]+(e.target.checked?'x':' ')+m[3];return l}).join('\n');
@@ -2182,7 +2409,7 @@ document.addEventListener('submit',async e=>{
   if(col==='lessons'){o.weekday=Number(o.weekday);if(tMin(o.end)<=tMin(o.start)){toast('Das Ende muss nach dem Beginn liegen.');return}}
   if(col==='sessions'){o.minutes=Number(o.minutes);if(!o.start)o.start=Date.now()}
   if(id)o.id=id;else delete o.id;
-  try{await save(col,o);closeSheet();toast('Gespeichert')}catch{}
+  try{const nid=await save(col,o);closeSheet();if(col==='modules'&&UI.calPending&&!id){const k=UI.calPending;UI.calPending=null;await calSetMap(k,nid)}toast('Gespeichert')}catch{}
 });
 
 /* ---------- Suche ---------- */
@@ -2217,7 +2444,13 @@ document.addEventListener('click',async e=>{
   else if(act==='new'){const o={};if(el.dataset.module)o.moduleId=el.dataset.module;else if(UI.view==='module'&&UI.moduleId)o.moduleId=UI.moduleId;openForm(col,o)}
   else if(act==='new-note'){closeSheet();newNote(el.dataset.module||(UI.view==='module'&&UI.moduleId)||UI.noteModule||'')}
   else if(act==='new-note-pick')pickNoteSheet(el.dataset.module||UI.noteModule||'');
-  else if(act==='lesson-note')lessonNote(el.dataset.module,el.dataset.lesson||'');
+  else if(act==='cal-ev')calSheet(id);
+  else if(act==='cal-sync'){const u=$('#calUrl');if(u&&u.value.trim()!==(S.settings.calUrl||'')){await saveSettings({calUrl:u.value.trim()})}calSync(true)}
+  else if(act==='cal-proxy'){CAL.err='';await saveSettings({calProxy:CAL_PROXY});if(S.settings.calUrl)calSync(true)}
+  else if(act==='cal-proxy-off'){await saveSettings({calProxy:''})}
+  else if(act==='cal-clear'){if(!el.dataset.armed){el.dataset.armed='1';el.textContent='Wirklich entfernen?';setTimeout(()=>{if(el.isConnected){delete el.dataset.armed;el.textContent='Termine entfernen'}},3500);return}
+    for(const c of S.cal.slice())await remove('cal',c.id);await saveSettings({calUrl:'',calAt:0});CAL.err='';toast('Kalendertermine entfernt.')}
+  else if(act==='lesson-note'){if(!$('#sheet').hidden)closeSheet();lessonNote(el.dataset.module,el.dataset.lesson||'')}
   else if(act==='note'){await flushNote();if(UI.view!=='notizen')go('notizen',{noteId:id});else{UI.noteId=id;const ed=document.getElementById('noteEditor');if(ed)ed.dataset.key='';render();window.scrollTo(0,0)}}
   else if(act==='open-note-title'){const t=(el.dataset.t||'').toLowerCase();const n=S.notes.find(x=>(x.title||'').toLowerCase()===t)||S.notes.find(x=>(x.title||'').toLowerCase().includes(t));if(n){await flushNote();UI.noteId=n.id;const ed=$('#noteEditor');if(ed)ed.dataset.key='';go('notizen',{noteId:n.id})}else{const m=noteFromEditor();createNote({moduleId:m?m.moduleId:'',title:el.dataset.t,template:'leer'})}}
   else if(act==='tag'){UI.noteTag=UI.noteTag===el.dataset.t?'':el.dataset.t;if(UI.view!=='notizen')go('notizen');else{const nl=$('#noteList');render();if(nl)$('#noteList').innerHTML=noteListHtml();document.querySelectorAll('.tagrow .tag').forEach(b=>b.classList.toggle('on',b.dataset.t===UI.noteTag))}}
@@ -2234,7 +2467,7 @@ document.addEventListener('click',async e=>{
   else if(act==='note-dup'){await flushNote();const n=S.notes.find(x=>x.id===id);if(!n)return;const c={...n,title:(n.title||'')+' (Kopie)',date:today(),pinned:false,createdAt:Date.now(),updatedAt:Date.now()};delete c.id;const nid=await save('notes',c,true);
     for(const b of boardsOf(n.id)){const nb={...b,noteId:nid};delete nb.id;await save('boards',nb,true).catch(()=>{})}go('notizen',{noteId:nid})}
   else if(act==='class-start-note'){await flushNote();const n=S.notes.find(x=>x.id===id);const l=lessonNow();UI.cls={noteId:id,lessonId:(l&&l.moduleId===n.moduleId)?l.id:(n.lessonId||''),start:Date.now()};LS.set('cls',UI.cls);if(window.matchMedia('(min-width:1000px)').matches){UI.notePane='split';LS.set('notePane','split')}render()}
-  else if(act==='class-start')startClass(el.dataset.lesson||'',el.dataset.module||'');
+  else if(act==='class-start'){if(!$('#sheet').hidden)closeSheet();startClass(el.dataset.lesson||'',el.dataset.module||'')}
   else if(act==='class-pick'){const l=lessonNow();if(l){startClass(l.id,l.moduleId);return}
     openSheet(`<div class="pad"><h2>Unterricht starten</h2><p class="hint">Gerade läuft laut Stundenplan keine Lektion. Für welches Modul?</p><div class="choice">${activeMods().map(m=>`<button data-act="class-start" data-module="${m.id}"><b>${esc(mlabel(m))}</b><small>${esc(m.name)}</small></button>`).join('')||'<p class="hint">Leg zuerst ein Modul an.</p>'}</div><div class="form-actions"><span></span><button class="btn ghost" data-act="close">Abbrechen</button></div></div>`)}
   else if(act==='class-end'){await flushNote();classSheet()}
