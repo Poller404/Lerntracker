@@ -17,9 +17,13 @@
   var CACHE_KEY = 'tools-switcher:apps';
   var ICON_BOOK = 'M3.5 6.2c2.9-1.5 5.7-1.5 8.5 0v12.6c-2.8-1.5-5.6-1.5-8.5 0zM12 6.2c2.8-1.5 5.6-1.5 8.5 0v12.6c-2.9-1.5-5.7-1.5-8.5 0z';
   var ICON_BOARD = 'M4 4h5v16H4zM10.5 4h5v10h-5zM17 4h3v7h-3z';
+  var ICON_BINGO = 'M4 4h16v16H4zM4 9.3h16M4 14.6h16M9.3 4v16M14.6 4v16';
+  var ICON_WIDGETS = 'M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z';
   var DEFAULT_APPS = [
-    { id: 'lerntracker', name: 'Lerntracker', description: 'Module, Aufträge, Noten, Notizen', url: 'https://lt.timoschmid.ch/', color: '#4f46e5', icon: ICON_BOOK },
-    { id: 'workboard', name: 'Work Board', description: 'Aufgaben und Boards für die Arbeit', url: 'https://board.timoschmid.ch/', color: '#2f5bea', icon: ICON_BOARD }
+    { id: 'lerntracker', name: 'Lerntracker', description: 'Module, Aufträge, Noten, Notizen', url: 'https://tools.timoschmid.ch/Lerntracker/', color: '#4f46e5', icon: ICON_BOOK },
+    { id: 'workboard', name: 'Work Board', description: 'Aufgaben und Boards für die Arbeit', url: 'https://tools.timoschmid.ch/work-board/', color: '#2f5bea', icon: ICON_BOARD },
+    { id: 'itbingo', name: 'IT-Bingo', description: 'Meeting-Bingo für die IT', url: 'https://tools.timoschmid.ch/IT-Bingo/', color: '#0d9488', icon: ICON_BINGO },
+    { id: 'hfwidgets', name: 'HF Widgets', description: 'Uhr, Fokus, Heute und mehr', url: 'https://tools.timoschmid.ch/hf-widgets/', color: '#ea580c', icon: ICON_WIDGETS }
   ];
 
   var me = document.currentScript;
@@ -57,6 +61,7 @@
     '.btn:hover,.btn[aria-expanded="true"]{background:var(--ts-hover)}' +
     '.btn:focus-visible,.app:focus-visible,.all:focus-visible{outline:2px solid var(--ts-ring);outline-offset:2px}' +
     '.btn svg{width:20px;height:20px}' +
+    '.wrap.inline{display:inline-block;vertical-align:middle}.wrap.inline .btn{width:34px;height:34px;border-radius:9px;box-shadow:none;background:transparent}.wrap.inline .btn:hover,.wrap.inline .btn[aria-expanded="true"]{background:var(--ts-hover)}.wrap.inline .pop{top:42px;z-index:1000}' +
     '.pop{position:absolute;top:46px;right:0;width:min(330px,calc(100vw - 24px));background:var(--ts-bg);color:var(--ts-fg);border:1px solid var(--ts-line);border-radius:18px;box-shadow:0 24px 60px -20px rgb(0 0 0 / .45);padding:14px;transform-origin:top right;animation:in .14s ease-out}' +
     '@keyframes in{from{opacity:0;transform:scale(.96) translateY(-4px)}}' +
     '@media (prefers-reduced-motion:reduce){.pop{animation:none}}' +

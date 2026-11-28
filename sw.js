@@ -11,7 +11,7 @@ self.addEventListener('install', function (e) {
 });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
-    return Promise.all(ks.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); }));
+    return Promise.all(ks.filter(function (k) { return k !== CACHE && k.indexOf('studienplaner-') === 0; /* nur eigene Caches: unter tools.timoschmid.ch teilen sich alle Apps eine Adresse */ }).map(function (k) { return caches.delete(k); }));
   }));
   self.clients.claim();
 });

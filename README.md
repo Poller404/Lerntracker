@@ -21,7 +21,7 @@ Online erscheint oben rechts ein Knopf mit neun Punkten. Er zeigt alle eigenen A
 
 ## Online nutzen (GitHub Pages und Supabase)
 
-Die eigenständige Version (`index.html`) läuft auf GitHub Pages unter **https://poller404.github.io/Lerntracker/** und speichert alles in Supabase. Das Login ist dasselbe wie im Work Board (gleiches Supabase-Projekt, gleiches Konto).
+Die eigenständige Version (`index.html`) läuft auf GitHub Pages unter **https://tools.timoschmid.ch/Lerntracker/** (alte Adresse `lt.timoschmid.ch` leitet weiter) und speichert alles in Supabase. Das Login ist dasselbe wie im Work Board und gilt gleich für beide Apps, weil beide unter derselben Adresse liegen.
 
 - **Anmelden** mit E-Mail und Passwort, dazu Registrieren, «Passwort vergessen?» (Link per Mail), Passwort ändern und Abmelden unter Einstellungen → Konto und Synchronisation.
 - **Synchronisation**: Jede Änderung geht sofort ins Konto und erscheint auf den anderen Geräten (live über Supabase Realtime, zusätzlich beim Zurückkehren in die App und alle 90 Sekunden).
@@ -49,7 +49,7 @@ Projekt `kxrnwdzxypfepnaafdfn` (das gleiche wie das Work Board). Angelegt mit `s
 
 Im Code steht nur der öffentliche Publishable Key. Geheime Schlüssel gehören nie ins Repository.
 
-Damit die Links in den Mails (Passwort zurücksetzen, Konto bestätigen) zurück zum Planer führen, muss in Supabase unter **Authentication → URL Configuration → Redirect URLs** die Adresse `https://poller404.github.io/Lerntracker/**` eingetragen sein.
+Damit die Links in den Mails (Passwort zurücksetzen, Konto bestätigen) zurück zum Planer führen, muss in Supabase unter **Authentication → URL Configuration → Redirect URLs** die Adresse `https://tools.timoschmid.ch/**` eingetragen sein.
 
 ### claude.ai-Version
 

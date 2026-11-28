@@ -9,28 +9,42 @@ Startseite mit allen eigenen Apps und der gemeinsame App-Switcher (Knopf oben re
 | `switcher.js` | Der Switcher zum Einbinden in andere Apps |
 | `CNAME` | Eigene Domain für GitHub Pages |
 
-Diese Dateien liegen vorläufig im Lerntracker-Repo. Für die Seite unter `tools.timoschmid.ch` kommen sie in ein eigenes Repo (siehe unten), weil GitHub Pages pro Repo genau eine Domain hat.
+## Aufbau: eine Adresse für alle Apps
 
-## Einmalig einrichten
+| Adresse | Repo |
+|---|---|
+| `tools.timoschmid.ch/` | `Poller404.github.io` (diese Startseite) |
+| `tools.timoschmid.ch/Lerntracker/` | `Lerntracker` |
+| `tools.timoschmid.ch/work-board/` | `work-board` |
+| `tools.timoschmid.ch/IT-Bingo/`, `/hf-widgets/` | `IT-Bingo`, `hf-widgets` |
+| `lt.timoschmid.ch`, `board.timoschmid.ch` | je ein kleines Weiterleitungs-Repo (Ordner `weiterleitung/`) |
 
-1. **Repo anlegen:** auf GitHub ein neues, öffentliches Repo `tools` (unter Poller404) erstellen, leer.
-2. **Dateien hinein:** den Inhalt dieses Ordners (`portal/`) ins Repo kopieren (oder Claude macht das, sobald das Repo existiert).
-3. **GitHub Pages einschalten:** im Repo *Settings → Pages → Build and deployment → Deploy from a branch*, Branch `main`, Ordner `/ (root)`.
-4. **DNS beim Domain-Anbieter von timoschmid.ch** (dort, wo schon `lt` und `board` eingetragen sind) einen Eintrag ergänzen:
+So funktioniert GitHub Pages: Bekommt das Repo `Poller404.github.io` eine eigene Domain, laufen alle anderen Pages-Repos ohne eigene Domain automatisch darunter, unter `/<Repo-Name>/`. Weil alles unter derselben Adresse liegt, gilt **ein Login für alle Apps** (Lerntracker und Work Board speichern es unter demselben Schlüssel), und alte `poller404.github.io/…`-Links leiten GitHub automatisch weiter.
+
+## Einmalig einrichten (Reihenfolge einhalten)
+
+1. **DNS beim Domain-Anbieter von timoschmid.ch** (dort, wo schon `lt` und `board` stehen) ergänzen:
 
    | Typ | Name / Host | Ziel / Wert | TTL |
    |---|---|---|---|
-   | CNAME | `tools` | `poller404.github.io` | Standard (z. B. 3600) |
+   | CNAME | `tools` | `poller404.github.io` | Standard |
 
-   Kein Punkt und kein `https://` im Ziel, ausser der Anbieter verlangt einen Punkt am Schluss (`poller404.github.io.`).
-5. **Domain bei GitHub bestätigen:** *Settings → Pages → Custom domain* zeigt `tools.timoschmid.ch` (kommt aus der Datei `CNAME`). Nach ein paar Minuten bis Stunden erscheint «DNS check successful», dann **Enforce HTTPS** anhaken.
+   Die Einträge für `lt` und `board` bleiben, wie sie sind.
+2. **Repo `Poller404.github.io`** anlegen (genau dieser Name, öffentlich, leer). Inhalt dieses Ordners hinein, ohne `weiterleitung/`. *Settings → Pages*: Branch `main`, `/ (root)`. Unter *Custom domain* steht `tools.timoschmid.ch`; sobald «DNS check successful» kommt, **Enforce HTTPS** anhaken.
+3. **Supabase** (Projekt `kxrnwdzxypfepnaafdfn`) → *Authentication → URL Configuration*: bei *Redirect URLs* `https://tools.timoschmid.ch/**` hinzufügen, *Site URL* auf `https://tools.timoschmid.ch/work-board/` setzen.
+4. **Vor dem Umzug synchronisieren**: im Work Board einmal «Sync», im Lerntracker prüfen, dass unten keine Warteschlange steht. Lokale Einstellungen (z. B. KI-Schlüssel im Work Board) gibt man an der neuen Adresse einmal neu ein.
+5. **PRs mergen** (Lerntracker und Work Board). Sie entfernen die Datei `CNAME`. Zusätzlich in beiden Repos *Settings → Pages → Custom domain* leeren und speichern. Danach laufen sie unter `tools.timoschmid.ch/Lerntracker/` und `/work-board/`.
+6. **Weiterleitungen für alte Links**: zwei öffentliche Repos `lt-weiterleitung` und `board-weiterleitung` anlegen, je den Inhalt von `weiterleitung/lt/` bzw. `weiterleitung/board/` hinein, Pages einschalten (Branch `main`). Die Domain kommt aus der `CNAME`-Datei; danach **Enforce HTTPS**. Ab dann führen `lt.timoschmid.ch/…` und `board.timoschmid.ch/…` samt Pfad und Mail-Links an die neue Adresse.
+7. **Home-Bildschirm** (iPhone/iPad): alte App-Icons löschen und an der neuen Adresse «Teilen → Zum Home-Bildschirm» neu anlegen. Das Portal selbst geht auch als Icon.
+
+Claude kann keine Repos anlegen, aber füllen: Repos erstellen, Bescheid geben, den Rest übernimmt Claude.
 
 ## Neue App hinzufügen
 
 Eintrag in `apps.json`:
 
 ```json
-{ "id": "bingo", "name": "IT-Bingo", "description": "Kurz, was die App macht", "url": "https://bingo.timoschmid.ch/", "color": "#0d9488", "icon": "M4 4h16v16H4z" }
+{ "id": "neueapp", "name": "Neue App", "description": "Kurz, was die App macht", "url": "https://tools.timoschmid.ch/Neue-App/", "color": "#0d9488", "icon": "M4 4h16v16H4z" }
 ```
 
 - `id`: kurz, eindeutig, klein geschrieben. Die App nennt diese id beim Einbinden, damit der Switcher sie als «aktuell» markiert.
@@ -42,7 +56,7 @@ Eintrag in `apps.json`:
 Vor `</body>` einfügen:
 
 ```html
-<script src="https://tools.timoschmid.ch/switcher.js" data-current="bingo" defer></script>
+<script src="https://tools.timoschmid.ch/switcher.js" data-current="neueapp" defer></script>
 ```
 
 Der Knopf sitzt fest oben rechts (über Safe Area auf dem iPhone), hat eigene Stile (Shadow DOM, stört das CSS der App nicht) und folgt hell/dunkel bzw. `data-theme` auf `<html>`. Die App bekommt die Klasse `has-tools-switcher` auf `<html>`, damit sie oben Platz freihalten kann, z. B. `html.has-tools-switcher main{padding-top:58px}`.
@@ -51,6 +65,4 @@ Der Lerntracker hat den Switcher fest eingebaut (`src/tools-switcher.js`, von `b
 
 ## Ein Login für alle Apps
 
-Lerntracker und Work Board nutzen dasselbe Supabase-Konto. Der Browser trennt gespeicherte Logins aber nach Adresse: `lt.timoschmid.ch` und `board.timoschmid.ch` sind zwei Adressen, also meldet man sich in jeder App einmal pro Gerät an (das Login bleibt danach gespeichert).
-
-Ein einziges Login für alle gibt es, wenn alle Apps unter **derselben Adresse** liegen, z. B. `tools.timoschmid.ch/lerntracker/` und `tools.timoschmid.ch/work-board/`. Der Lerntracker speichert das Login dafür schon unter dem gleichen Schlüssel wie das Work Board (`sb-kxrnwdzxypfepnaafdfn-auth-token`).
+Alle Apps unter `tools.timoschmid.ch` teilen sich den Browser-Speicher. Lerntracker und Work Board nutzen dasselbe Supabase-Projekt und denselben Speicherschlüssel (`sb-kxrnwdzxypfepnaafdfn-auth-token`): einmal anmelden, in beiden angemeldet, abmelden gilt für beide. Die Service Worker löschen nur ihre eigenen Caches (`studienplaner-…`, `work-board-…`), damit sich die Apps offline nicht gegenseitig stören. Neue Apps sollten eigene Präfixe für localStorage, IndexedDB und Caches verwenden.
