@@ -1,0 +1,20 @@
+{
+  "apps": [
+    {
+      "id": "lerntracker",
+      "name": "Lerntracker",
+      "description": "Module, Aufträge, Noten, Notizen und PDFs für die HF",
+      "url": "https://lt.timoschmid.ch/",
+      "color": "#4f46e5",
+      "icon": "M3.5 6.2c2.9-1.5 5.7-1.5 8.5 0v12.6c-2.8-1.5-5.6-1.5-8.5 0zM12 6.2c2.8-1.5 5.6-1.5 8.5 0v12.6c-2.9-1.5-5.7-1.5-8.5 0z"
+    },
+    {
+      "id": "workboard",
+      "name": "Work Board",
+      "description": "Aufgaben, Boards und Meetings für die Arbeit",
+      "url": "https://board.timoschmid.ch/",
+      "color": "#2f5bea",
+      "icon": "M4 4h5v16H4zM10.5 4h5v10h-5zM17 4h3v7h-3z"
+    }
+  ]
+}

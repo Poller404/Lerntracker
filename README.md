@@ -15,6 +15,10 @@ Studienplaner für die HF: Module, Aufträge, Noten, Stundenplan, Notizen und Le
 - **Suche** mit ⌘K / Ctrl K über Module, Aufträge und Notizen
 - **Backup** als JSON herunterladen und wieder einlesen
 
+## Meine Tools (App-Switcher)
+
+Online erscheint oben rechts ein Knopf mit neun Punkten. Er zeigt alle eigenen Apps (Lerntracker, Work Board, …) und wechselt mit einem Tipp dorthin, «Alle Tools anzeigen» öffnet die Startseite **tools.timoschmid.ch**. Die Liste der Apps steht in `portal/apps.json` (später im Repo der Startseite), Einrichtung und DNS siehe [`portal/README.md`](portal/README.md).
+
 ## Online nutzen (GitHub Pages und Supabase)
 
 Die eigenständige Version (`index.html`) läuft auf GitHub Pages unter **https://poller404.github.io/Lerntracker/** und speichert alles in Supabase. Das Login ist dasselbe wie im Work Board (gleiches Supabase-Projekt, gleiches Konto).
