@@ -3784,7 +3784,7 @@ function pdSelDraw(){document.querySelectorAll('#pdStack .pd-selbox').forEach(x=
   const b=pdSelBox();const h=$('#pdSelH');if(!b){bar.hidden=true;if(h)h.hidden=true;return}const p=pdPage(PD.sel.pid);const pad=5;if(h)h.hidden=false;
   p.el.querySelector('.g-ui').insertAdjacentHTML('beforeend',`<rect class="pd-selbox" x="${b.x0-pad}" y="${b.y0-pad}" width="${b.x1-b.x0+pad*2}" height="${b.y1-b.y0+pad*2}" rx="3" vector-effect="non-scaling-stroke"/>`);
   const items=pdSelItems();const onlyHl=items.every(i=>i.hl);
-  bar.innerHTML=`<div class="pd-colors">${(onlyHl?PD_HL:WB_COLORS.slice(0,6)).map((c,i)=>`<button class="sw" style="--c:${c}" data-act="pd-scolor" data-i="${i}" aria-label="Auswahl umfärben"></button>`).join('')}${(onlyHl?PD.myHl:PD.myCols).map(h=>`<button class="sw" style="--c:${h}" data-act="pd-scolor" data-c="${h}" aria-label="Auswahl umfärben"></button>`).join('')}</div><button class="btn ghost small" data-act="pd-sdup">Duplizieren</button><button class="btn ghost small danger-txt" data-act="pd-sdel">Löschen</button>`;
+  bar.innerHTML=`<div class="pd-colors">${(onlyHl?PD_HL:WB_COLORS.slice(0,6)).map((c,i)=>`<button class="sw" style="--c:${c}" data-act="pd-scolor" data-i="${i}" aria-label="Auswahl umfärben"></button>`).join('')}${(onlyHl?PD.myHl:PD.myCols).map(h=>`<button class="sw" style="--c:${h}" data-act="pd-scolor" data-c="${h}" aria-label="Auswahl umfärben"></button>`).join('')}</div><button class="btn ghost small" data-act="pd-sdup">Duplizieren</button>${items.some(i=>i.type==='ink')?`<button class="btn ghost small" data-act="pd-scut" title="Auswahl samt gedrucktem PDF-Inhalt als Bild duplizieren">Mit PDF kopieren</button>`:''}<button class="btn ghost small danger-txt" data-act="pd-sdel">Löschen</button>`;
   bar.hidden=false;pdSelBarPos()}
 function pdSelBarPos(){const bar=$('#pdSelBar');if(!bar||bar.hidden||!PD.sel)return;const b=pdSelBox();const p=pdPage(PD.sel.pid);if(!b||!p)return;const r=pdVR();
   const sx=PD.vx+(p.left+(b.x0+b.x1)/2)*PD.z,top=PD.vy+(p.top+b.y0-5)*PD.z,bottom=PD.vy+(p.top+b.y1+5)*PD.z;const bw=bar.offsetWidth,bh=bar.offsetHeight;
@@ -3987,6 +3987,32 @@ async function pdInsertImage(file,at){if(!PD.doc||!file||!/^image\//.test(file.t
   const it={id:wbUid(),type:'img',media:id,x:R2(cx-w/2),y:R2(cy-h/2),w:R2(w),h:R2(h)};
   pdSnap([p.id]);(PD.ink[p.id]=PD.ink[p.id]||[]).push(it);pdChanged(p.id);pdSetTool('lasso');pdSetSel({pid:p.id,ids:[it.id]});pdThumbInkSoon(p.id);
   toast('Bild eingefügt. Mit dem Finger verschieben, Grösse am runden Griff unten rechts.')}
+/* Ausschnitt aus der Aufgabe duplizieren: gedruckter PDF-Inhalt, Bilder und eigene Striche im Lasso werden als scharfes Bild
+   mit durchsichtigem Hintergrund kopiert und direkt darunter abgelegt. So muss man eine Rechnung für den nächsten Schritt nicht abschreiben. */
+async function pdCutCopy(p,poly){if(!p||!PD.doc||!poly||poly.length<6)return false;const doc=PD.doc,pdf=PD.pdf;
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;for(let i=0;i<poly.length;i+=2){x0=Math.min(x0,poly[i]);x1=Math.max(x1,poly[i]);y0=Math.min(y0,poly[i+1]);y1=Math.max(y1,poly[i+1])}
+  x0=Math.max(0,Math.floor(x0));y0=Math.max(0,Math.floor(y0));x1=Math.min(p.w,Math.ceil(x1));y1=Math.min(p.h,Math.ceil(y1));const w=x1-x0,h=y1-y0;if(w<6||h<6)return false;
+  let sc=Math.min(4,Math.max(2,PD.z*pdDpr()));if(w*h*sc*sc>5e6)sc=Math.sqrt(5e6/(w*h));
+  const c=document.createElement('canvas');c.width=Math.ceil(w*sc);c.height=Math.ceil(h*sc);const x=c.getContext('2d',{willReadFrequently:true});if(!x)return false;
+  try{x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+    if(pdf&&p.n&&x0<p.sw&&y0<p.sh){const pg=await pdf.getPage(p.n);await pg.render({canvasContext:x,viewport:pg.getViewport({scale:sc}),transform:[1,0,0,1,-x0*sc,-y0*sc]}).promise}
+    const load=src=>new Promise(res=>{const m=new Image();m.onload=()=>res(m);m.onerror=()=>res(null);m.src=src});
+    const items=PD.ink[p.id]||[];
+    for(const it of items.filter(i=>i.type==='img'&&i.x<x1&&i.x+i.w>x0&&i.y<y1&&i.y+i.h>y0)){const m=S.media.find(q=>q.id===it.media);const im=m&&await load(m.data);if(im)x.drawImage(im,(it.x-x0)*sc,(it.y-y0)*sc,it.w*sc,it.h*sc)}
+    const ink=items.filter(i=>i.type==='ink');
+    if(ink.length){const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${c.width}" height="${c.height}" viewBox="${x0} ${y0} ${w} ${h}">${ink.filter(i=>i.hl).map(i=>pdStrokeSvg(i)).join('')}${ink.filter(i=>!i.hl).map(i=>pdStrokeSvg(i)).join('')}</svg>`;
+      const im=await load('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg));if(im)x.drawImage(im,0,0,c.width,c.height)}
+    /* Weiss wird durchsichtig (Farbe zu Alpha), damit die Kopie auch auf Linien- oder Karopapier sauber aussieht */
+    const id=x.getImageData(0,0,c.width,c.height),d=id.data;let n=0;
+    for(let i=0;i<d.length;i+=4){const a=Math.max(255-d[i],255-d[i+1],255-d[i+2]);if(a<8){d[i+3]=0;continue}if(a>80)n++;const k=255/a;d[i]=255-(255-d[i])*k;d[i+1]=255-(255-d[i+1])*k;d[i+2]=255-(255-d[i+2])*k;d[i+3]=a}
+    if(n<12){c.width=c.height=0;return false}
+    x.putImageData(id,0,0);x.globalCompositeOperation='destination-in';x.beginPath();for(let i=0;i<poly.length;i+=2)x[i?'lineTo':'moveTo']((poly[i]-x0)*sc,(poly[i+1]-y0)*sc);x.closePath();x.fill();
+    const data=c.toDataURL('image/png');c.width=c.height=0;
+    const mid=await saveMedia(data,doc.id);if(!mid||PD.doc!==doc){if(!mid)toast('Der Ausschnitt konnte nicht gespeichert werden.');return !!mid}
+    const below=y1+10+h<=p.h-4;const it={id:wbUid(),type:'img',media:mid,x:R2(below?x0:Math.min(p.w-w,x0+16)),y:R2(below?y1+10:Math.min(p.h-h,y0+16)),w:R2(w),h:R2(h),cut:1};
+    pdSnap([p.id]);(PD.ink[p.id]=PD.ink[p.id]||[]).push(it);pdChanged(p.id);pdSetTool('lasso');pdSetSel({pid:p.id,ids:[it.id]});pdThumbInkSoon(p.id);
+    toast('Ausschnitt dupliziert. Mit dem Finger oder Pencil verschieben, Grösse am runden Griff.');return true}
+  catch(err){c.width=c.height=0;return false}}
 /* Text im PDF auswählen und kopieren */
 function pdCharX(t){if(t.cx)return t.cx;const L=t.s.length,mw=pdMeasure(t.s);const out=[];for(let k=0;k<=L;k++)out.push(t.x0+(t.x1-t.x0)*(mw?pdMeasure(t.s.slice(0,k))/mw:k/Math.max(1,L)));return t.cx=out}
 function pdCharAt(items,x,y,loose){let best=null,bd=Infinity;
@@ -4214,7 +4240,8 @@ function pdBind(){
     if(act.kind==='erase'){if(act.ptype!=='mouse')pdRing();const pids=Object.keys(act.snaps);if(pids.length){pdPushUndo(act.snaps);pids.forEach(pid=>{pdChanged(pid);pdThumbInkSoon(pid)})}return}
     if(act.kind==='lasso'){act.el.remove();if(e.type==='pointercancel')return;
       if(act.pts.length<8){const q=act.pts;const it=pdInkAt(act.p,q[0],q[1]);pdSetSel(it?{pid:act.p.id,ids:[it.id]}:null);return}
-      const ids=pdLassoPick(act.p,act.pts);pdSetSel({pid:act.p.id,ids});if(!ids.length)toast('Nichts eingekreist. Kreise Geschriebenes ganz ein.');return}
+      const ids=pdLassoPick(act.p,act.pts);PD.selPoly={pid:act.p.id,pts:act.pts.slice()};pdSetSel({pid:act.p.id,ids});
+      if(!ids.length)pdCutCopy(act.p,act.pts).then(ok=>{if(!ok)toast('Nichts eingekreist. Kreise Geschriebenes oder einen Teil der Aufgabe ganz ein.')});return}
     if(act.kind==='tsel'){act.done=true;if(e.type==='pointercancel'){pdTselClear();return}pdTselEnd(act);return}
     if(act.kind==='gscale'){if(e.type==='pointercancel'||Math.abs(act.k-1)<.01){pdRenderInk(act.p.id,true);pdSelDraw();return}
       const set=new Set(PD.sel.ids),k=act.k,ox=act.ox,oy=act.oy;pdPushUndo({[act.p.id]:act.snap});
@@ -4381,6 +4408,9 @@ document.addEventListener('click',async e=>{
   else if(act==='pd-hold'){PD.hold=!PD.hold;LS.set('pdHold',PD.hold);el.textContent=pdHoldLabel()}
   else if(act==='pd-help'){el.closest('details')?.removeAttribute('open');pdHelp()}
   else if(act==='pd-scolor'){const i=el.dataset.c||+el.dataset.i;pdSelEdit((items,set)=>{const onlyHl=items.filter(x=>set.has(x.id)).every(x=>x.hl);for(const it of items)if(set.has(it.id)&&(!!it.hl===onlyHl))it.c=i})}
+  else if(act==='pd-scut'){const s=PD.sel;const p=s&&pdPage(s.pid);if(!p)return;let poly=PD.selPoly&&PD.selPoly.pid===s.pid?PD.selPoly.pts:null;const b=pdSelBox();
+    if(!poly||!b||pdSelItems().some(it=>{const q=pdItemBox(p,it);return !wbPointInPoly((q.x0+q.x1)/2,(q.y0+q.y1)/2,poly)})){if(!b)return;const m=6;poly=[b.x0-m,b.y0-m,b.x1+m,b.y0-m,b.x1+m,b.y1+m,b.x0-m,b.y1+m]}
+    pdCutCopy(p,poly).then(ok=>{if(!ok)toast('Der Ausschnitt konnte nicht kopiert werden.')})}
   else if(act==='pd-sdup'){const s=PD.sel;if(!s)return;const clones=pdSelItems().map(it=>{const c=JSON.parse(JSON.stringify(it));c.id=wbUid();if(c.type!=='ink'){c.x+=14;c.y+=14}else c.pts=c.pts.map(v=>R2(v+14));return c});pdSnap([s.pid]);PD.ink[s.pid].push(...clones);PD.sel={pid:s.pid,ids:clones.map(c=>c.id)};pdRenderInk(s.pid);pdSelDraw();pdChanged(s.pid)}
   else if(act==='pd-sdel'){const s=PD.sel;if(!s)return;pdSnap([s.pid]);const set=new Set(s.ids);PD.ink[s.pid]=PD.ink[s.pid].filter(i=>!set.has(i.id));PD.sel=null;pdRenderInk(s.pid);pdSelDraw();pdChanged(s.pid)}
 });
