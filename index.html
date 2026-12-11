@@ -720,6 +720,19 @@ button.nextup:hover{background:rgb(255 255 255 / .18)}
 .att-add{display:flex;flex-direction:column;gap:1px;padding:9px 10px;border:1.5px dashed var(--line);border-radius:10px;font-weight:600;font-size:.82rem;color:var(--accent);cursor:pointer}
 .att-add small{color:var(--muted);font-weight:400;font-size:.72rem}
 .att-add:hover{border-color:var(--accent);background:var(--accent-soft)}
+.tk-docs{display:flex;flex-direction:column;gap:6px}
+.tk-docs .att .menu-pop{min-width:220px}
+.tk-docs .att-ico[data-k="Notiz"]{background:var(--accent)}
+.tk-docs-add{display:flex;gap:6px;flex-wrap:wrap}.tk-docs-add .att-add{flex:1;min-width:180px}
+.tk-docs-add select{flex:1;min-width:180px}
+.dx{position:fixed;inset:0;z-index:68;display:flex;flex-direction:column;background:var(--sunken);padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.dx-bar{display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--surface);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.dx-bar b{flex:1;min-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dx-scroll{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:24px 12px}
+.dx-page{max-width:800px;margin:0 auto;background:#fff;color:#1b1b1f;padding:56px 64px;border-radius:6px;box-shadow:0 10px 30px -12px rgb(0 0 0 / .3);font:15px/1.55 Calibri,Carlito,"Segoe UI",Helvetica,Arial,sans-serif}
+.dx-page img{max-width:100%;height:auto}.dx-page table{border-collapse:collapse;margin:10px 0}.dx-page td,.dx-page th{border:1px solid #c8ccd4;padding:4px 8px;vertical-align:top}.dx-page td p,.dx-page th p{margin:0}.dx-page tr:last-child>td{border-bottom:1px solid #c8ccd4}
+.dx-page h1{font-size:1.6rem}.dx-page h2{font-size:1.3rem}.dx-page h3{font-size:1.1rem}
+@media (max-width:640px){.dx-page{padding:28px 20px}}
 .tl.off .box b,.lesson.off b{text-decoration:line-through;opacity:.65}
 .tl .tl-info{text-align:left;min-width:0;flex:1 1 160px;padding:0;background:none;border:0;color:inherit;font:inherit;cursor:pointer}
 .tl .tl-info:hover b{color:var(--accent)}
@@ -1194,7 +1207,7 @@ function taskRow(t,showMod=true){
     <button class="chk" data-act="toggle" data-id="${t.id}" aria-label="${done?'Als offen markieren':'Als erledigt markieren'}"></button>
     <button class="task-main" data-act="edit" data-col="tasks" data-id="${t.id}">
       <span class="task-title">${t.priority==='hoch'&&!done?'<span class="flag" title="Hohe Priorität">! </span>':''}${esc(t.title)}</span>
-      <span class="task-meta">${showMod?chip(mod(t.moduleId)):''}<span>${esc(t.kind||'Auftrag')}</span>${t.status==='laufend'?'<span class="pill">in Arbeit</span>':''}${subProg(t)}</span>
+      <span class="task-meta">${showMod?chip(mod(t.moduleId)):''}<span>${esc(t.kind||'Auftrag')}</span>${t.status==='laufend'?'<span class="pill">in Arbeit</span>':''}${subProg(t)}${tkDocCount(t.id)?`<span title="Angehängte Dokumente">📎 ${tkDocCount(t.id)}</span>`:''}</span>
     </button>
     <span class="due${late?' late':soon?' soon':''}">${dueLabel(t)}</span></li>`;
 }
@@ -2518,12 +2531,12 @@ const fmtSize=b=>b>=1048576?(b/1048576).toFixed(1).replace('.',',')+' MB':Math.m
 const fileKind=n=>{const e=(String(n).split('.').pop()||'').toLowerCase();return e==='pdf'?'PDF':['ppt','pptx','key','odp'].includes(e)?'Folien':['doc','docx','pages','odt','rtf'].includes(e)?'Text':['xls','xlsx','numbers','ods','csv'].includes(e)?'Tabelle':['png','jpg','jpeg','gif','webp','heic'].includes(e)?'Bild':['zip'].includes(e)?'Archiv':e.toUpperCase()||'Datei'};
 const filesOf=nid=>S.files.filter(f=>f.noteId===nid).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
 const readAsDataURL=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(f)});
-async function attachFile(file,noteId){
+async function attachFile(file,noteId,extra={}){
   const limit=tight()?230000:db?15*1048576:60*1048576;
   if(tight()&&file.size*1.37>limit){toast(`«${file.name}» ist zu gross für die Online-Version (max. ca. 160 KB). PDFs kannst du trotzdem aufs Whiteboard holen.`);return null}
   if(!tight()&&file.size>limit){toast(`«${file.name}» ist grösser als ${db?15:60} MB.`);return null}
   const data=await readAsDataURL(file);const id=newId('files');
-  try{await save('files',{id,noteId,name:file.name.slice(0,180),type:file.type||'application/octet-stream',size:file.size,data,createdAt:Date.now()},true);if(!S.files.some(x=>x.id===id))S.files.push({id,noteId,name:file.name,type:file.type,size:file.size,data});return id}catch{return null}
+  try{await save('files',{id,noteId:noteId||'',...extra,name:file.name.slice(0,180),type:file.type||'application/octet-stream',size:file.size,data,createdAt:Date.now()},true);if(!S.files.some(x=>x.id===id))S.files.push({id,noteId:noteId||'',...extra,name:file.name,type:file.type,size:file.size,data});return id}catch{return null}
 }
 async function importPdf(file,noteId){
   let lib;try{lib=await loadPdfJs()}catch{toast('Für PDFs braucht die App einmal Internet (PDF-Leser wird geladen).');return false}
@@ -2591,6 +2604,120 @@ async function textAddImage(file){
   const n=noteFromEditor();const id=await saveMedia(data,n&&n.id);if(!id)return;
   insertAt($('#ne-body'),`![Bild](media:${id})`);
 }
+/* ---------- Dokumente an Aufträgen ----------
+   PDFs werden ganz normal in die PDF-Bibliothek importiert (Sammlung pdfs, Feld taskId) und öffnen sich im
+   PDF-Editor. Word- und andere Dateien liegen als Anhang in der Sammlung files (Feld taskId). Word lässt sich
+   in der App ansehen (mammoth.js), in Word öffnen und als neue Version wieder hochladen oder in eine
+   bearbeitbare Notiz umwandeln (Notiz mit taskId). */
+const MAMMOTH='https://cdn.jsdelivr.net/npm/mammoth@1.13.1/mammoth.browser.min.js';
+let mammothP=null;
+function loadMammoth(){if(window.mammoth)return Promise.resolve(window.mammoth);if(mammothP)return mammothP;mammothP=new Promise((res,rej)=>{const sc=document.createElement('script');sc.src=MAMMOTH;sc.integrity='sha384-bQoq4ieEm8Csj50AInBmWbAeEP4t5EXnDZS9LUXf3XyBh09kWLkOpaMb7BxarpIL';sc.crossOrigin='anonymous';sc.onload=()=>window.mammoth?res(window.mammoth):rej(new Error('mammoth'));sc.onerror=()=>{mammothP=null;rej(new Error('offline'))};document.head.appendChild(sc)});return mammothP}
+const isDocx=f=>/\.docx$/i.test(f.name||'');
+const tkPdfs=tid=>tid?S.pdfs.filter(d=>d.taskId===tid):[];
+const tkFiles=tid=>tid?S.files.filter(f=>f.taskId===tid).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0)):[];
+const tkNotes=tid=>tid?S.notes.filter(n=>n.taskId===tid):[];
+const tkDocCount=tid=>tkPdfs(tid).length+tkFiles(tid).length+tkNotes(tid).length;
+function tkDocsHtml(tid){
+  const row=(k,main,name,sub,menu)=>`<div class="att"><span class="att-ico" data-k="${esc(k)}">${esc(k.slice(0,4))}</span><button type="button" class="att-name" ${main}><b>${esc(name)}</b><small>${sub}</small></button>
+    <details class="menu"><summary class="btn icon ghost small" aria-label="Aktionen für ${esc(name)}">⋯</summary><div class="menu-pop">${menu}</div></details></div>`;
+  const pdfs=tkPdfs(tid).map(d=>{const n=(d.pages||[]).length;return row('PDF',`data-act="tk-pdf" data-id="${d.id}" title="Im PDF-Editor öffnen"`,d.title||'PDF',`${n} ${n===1?'Seite':'Seiten'} · im PDF-Editor bearbeiten`,
+    `<button type="button" data-act="tk-pdf" data-id="${d.id}">Öffnen und beschriften</button><button type="button" data-act="pd-export" data-id="${d.id}">Als PDF exportieren</button><button type="button" data-act="tk-unpdf" data-id="${d.id}">Vom Auftrag lösen (bleibt unter PDFs)</button>`)});
+  const files=tkFiles(tid).map(f=>{const dx=isDocx(f);const when=f.updatedAt?` · Version vom ${fmtShort(iso(new Date(f.updatedAt)))}`:'';
+    return row(fileKind(f.name),dx?`data-act="tk-view" data-id="${f.id}" title="Ansehen"`:`data-act="file-open" data-id="${f.id}" title="Öffnen"`,f.name,fmtSize(f.size||0)+when,
+    `${dx?`<button type="button" data-act="tk-view" data-id="${f.id}">In der App ansehen</button>`:''}<button type="button" data-act="file-open" data-id="${f.id}">${dx?'In Word öffnen / herunterladen':'Öffnen / herunterladen'}</button><button type="button" data-act="tk-ver" data-id="${f.id}">Neue Version hochladen</button>${dx?`<button type="button" data-act="tk-tonote" data-id="${f.id}">Als Notiz bearbeiten</button>`:''}<button type="button" class="danger-txt" data-act="tk-fdel" data-id="${f.id}">Entfernen</button>`)});
+  const notes=tkNotes(tid).map(n=>row('Notiz',`data-act="tk-note" data-id="${n.id}" title="Notiz öffnen"`,n.title||'Notiz','Notiz · '+fmtShort(n.date||today()),
+    `<button type="button" data-act="tk-note" data-id="${n.id}">Notiz öffnen</button><button type="button" data-act="tk-unnote" data-id="${n.id}">Vom Auftrag lösen</button>`));
+  const free=pdDocs().filter(d=>!d.taskId);
+  return `${[...pdfs,...files,...notes].join('')}
+    <div class="tk-docs-add"><label class="att-add" for="tk-file">+ Dokument hochladen<small>PDF zum Beschriften, Word, Excel, Bilder …</small></label>
+    ${free.length?`<select id="tk-link" aria-label="PDF aus der Bibliothek anhängen"><option value="">PDF aus der Bibliothek anhängen …</option>${free.map(d=>`<option value="${d.id}">${esc(d.title||'Ohne Titel')}</option>`).join('')}</select>`:''}</div>`;
+}
+function tkRefresh(){const el=$('#tk-docs');const fm=$('#sheetForm');if(el&&fm)el.innerHTML=tkDocsHtml(fm.dataset.id)}
+/* Ein neuer Auftrag wird beim ersten Anhang schon gespeichert, damit das Dokument eine Verbindung hat. */
+async function tkEnsure(all){
+  const fm=$('#sheetForm');if(!fm||fm.dataset.col!=='tasks')return null;if(fm.dataset.id&&!all)return fm.dataset.id;
+  const old=fm.dataset.id?S.tasks.find(x=>x.id===fm.dataset.id)||{}:{createdAt:Date.now()};
+  const fd=new FormData(fm);const o={...old,example:false};for(const [k,v] of fd.entries())o[k]=v;
+  if(!String(o.title||'').trim()){toast('Gib dem Auftrag zuerst einen Titel.');fm.querySelector('#f-title')?.focus();return null}
+  o.subtasks=[...fm.querySelectorAll('.sub-row')].map(r=>({t:r.querySelector('input').value.trim(),done:r.querySelector('.chk').classList.contains('on')})).filter(s=>s.t);
+  let id;try{id=await save('tasks',o,true)}catch{return null}
+  const i=S.tasks.findIndex(x=>x.id===id);if(i<0)S.tasks.push({...o,id});else S.tasks[i]={...o,id};
+  fm.dataset.id=id;const h=fm.querySelector('h2');if(h)h.textContent='Auftrag bearbeiten';
+  return id;
+}
+const tkMod=tid=>{const fm=$('#sheetForm');const v=fm&&fm.querySelector('#f-moduleId')?.value;return v!==undefined&&v!==null?v:(S.tasks.find(t=>t.id===tid)||{}).moduleId||''};
+async function tkUpload(files){
+  const tid=await tkEnsure();if(!tid)return;
+  for(const f of [...files].slice(0,10)){
+    if(/\.pdf$/i.test(f.name)||f.type==='application/pdf'){await pdImport([f],{taskId:tid,moduleId:tkMod(tid),quiet:true});tkRefresh();continue}
+    toast(`«${f.name}» wird angehängt…`);
+    const id=await attachFile(f,'',{taskId:tid});if(id){tkRefresh();toast(isDocx(f)?`«${f.name}» ist angehängt. Tippe darauf, um es anzusehen.`:`«${f.name}» ist angehängt.`)}
+  }
+  tkRefresh();
+}
+async function tkLinkPdf(pid){const tid=await tkEnsure();const d=S.pdfs.find(x=>x.id===pid);if(!tid||!d)return;
+  const nd={...d,taskId:tid};try{await save('pdfs',nd,true)}catch{return}Object.assign(d,nd);tkRefresh();toast(`«${d.title}» ist jetzt am Auftrag.`)}
+async function tkNewVersion(fid,file){const f=S.files.find(x=>x.id===fid);if(!f)return;
+  const limit=tight()?230000:db?15*1048576:60*1048576;if(file.size*(tight()?1.37:1)>limit){toast(`«${file.name}» ist zu gross.`);return}
+  const data=await readAsDataURL(file);const nf={...f,name:file.name.slice(0,180),type:file.type||f.type,size:file.size,data,updatedAt:Date.now()};
+  try{await save('files',nf,true)}catch{return}Object.assign(f,nf);tkRefresh();if($('#dx')&&DX.id===fid)dxOpen(fid);toast('Neue Version gespeichert.')}
+async function tkDocsCleanup(tid){
+  for(const f of tkFiles(tid))await remove('files',f.id);
+  for(const d of tkPdfs(tid))await save('pdfs',{...d,taskId:''},true).catch(()=>{});
+  for(const n of tkNotes(tid))await save('notes',{...n,taskId:''},true).catch(()=>{});
+}
+async function docxToHtml(f){const lib=await loadMammoth();const buf=await (await fetch(f.data)).arrayBuffer();return (await lib.convertToHtml({arrayBuffer:buf})).value}
+/* Ansicht eines Word-Dokuments in der App (nur lesen; Layout vereinfacht) */
+const DX={id:null};
+async function dxOpen(fid){const f=S.files.find(x=>x.id===fid);if(!f)return;DX.id=fid;
+  let el=$('#dx');if(!el){el=document.createElement('div');el.id='dx';el.className='dx';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');document.body.appendChild(el)}
+  el.innerHTML=`<div class="dx-bar"><button type="button" class="btn ghost small" data-act="tk-dxclose">← Zurück</button><b title="${esc(f.name)}">${esc(f.name)}</b>
+    <button type="button" class="btn ghost small" data-act="file-open" data-id="${f.id}">In Word öffnen</button><button type="button" class="btn ghost small" data-act="tk-ver" data-id="${f.id}">Neue Version</button><button type="button" class="btn small" data-act="tk-tonote" data-id="${f.id}">Als Notiz bearbeiten</button></div>
+    <div class="dx-scroll"><div class="dx-page" id="dx-page"><p class="muted">Dokument wird geladen…</p></div></div>`;
+  try{const h=await docxToHtml(f);if(DX.id!==fid||!$('#dx-page'))return;
+    const pg=$('#dx-page');pg.innerHTML=h||'<p class="muted">Das Dokument ist leer.</p>';
+    pg.querySelectorAll('script,style,iframe,object,embed,link,meta').forEach(x=>x.remove());pg.querySelectorAll('*').forEach(x=>{for(const a of [...x.attributes])if(/^on/i.test(a.name)||(/^(href|src)$/i.test(a.name)&&/^\s*javascript:/i.test(a.value)))x.removeAttribute(a.name)});
+    pg.querySelectorAll('a[href]').forEach(a=>{a.target='_blank';a.rel='noopener'})}
+  catch{const pg=$('#dx-page');if(pg)pg.innerHTML='<p>Die Vorschau konnte nicht geladen werden (braucht einmal Internet). Mit «In Word öffnen» siehst du das Original.</p>'}
+}
+function dxClose(){DX.id=null;$('#dx')?.remove()}
+/* Word in Notiz umwandeln: Text, Überschriften, Listen und Bilder werden übernommen. */
+const htmlToMd=root=>{const inl=n=>[...n.childNodes].map(c=>{if(c.nodeType===3)return c.textContent.replace(/\s+/g,' ');if(c.nodeType!==1)return'';const t=c.tagName,i=inl(c);
+    if(t==='STRONG'||t==='B')return i.trim()?`**${i.trim()}** `:'';if(t==='EM'||t==='I')return i.trim()?`*${i.trim()}* `:'';if(t==='BR')return '\n';if(t==='A')return c.getAttribute('href')&&!c.getAttribute('href').startsWith('#')?`[${i.trim()}](${c.getAttribute('href')})`:i;
+    if(t==='IMG')return c.dataset.media?`\n![Bild](media:${c.dataset.media})\n`:'';return i}).join('');
+  const out=[];const blk=(n,depth=0)=>{for(const c of n.children){const t=c.tagName;
+    if(/^H[1-6]$/.test(t)){out.push('#'.repeat(Math.min(3,+t[1]))+' '+inl(c).trim(),'')}
+    else if(t==='UL'||t==='OL'){let k=0;for(const li of c.children){if(li.tagName!=='LI')continue;k++;const sub=[...li.children].filter(x=>x.tagName==='UL'||x.tagName==='OL');sub.forEach(x=>x.remove());out.push('  '.repeat(depth)+(t==='OL'?k+'. ':'- ')+inl(li).trim());sub.forEach(x=>blk({children:[x]},depth+1))}if(!depth)out.push('')}
+    else if(t==='TABLE'){const rows=[...c.querySelectorAll('tr')].map(r=>[...r.children].map(td=>inl(td).trim().replace(/\|/g,'/')||' '));if(rows.length){const w=Math.max(...rows.map(r=>r.length));const pad=r=>{while(r.length<w)r.push(' ');return '| '+r.join(' | ')+' |'};out.push(pad(rows[0]),'|'+' --- |'.repeat(w),...rows.slice(1).map(pad),'')}}
+    else{const s=inl(c).trim();if(s)out.push(s,'')}}};
+  blk(root);return out.join('\n').replace(/\n{3,}/g,'\n\n').trim()};
+async function tkToNote(fid){const f=S.files.find(x=>x.id===fid);if(!f)return;
+  toast('Word-Dokument wird in eine Notiz umgewandelt…');
+  let h;try{h=await docxToHtml(f)}catch{toast('Umwandeln geht nur mit Internet (Word-Leser wird geladen).');return}
+  const t=S.tasks.find(x=>x.id===f.taskId);const nid=newId('notes');
+  const box=document.createElement('div');box.innerHTML=h;box.querySelectorAll('script,style,iframe').forEach(x=>x.remove());
+  for(const im of [...box.querySelectorAll('img')].slice(0,40)){const src=im.getAttribute('src')||'';if(!src.startsWith('data:image/')){im.remove();continue}
+    try{const b=await (await fetch(src)).blob();const data=await compressImage(b,1400);const mid=data&&await saveMedia(data,nid);if(mid)im.dataset.media=mid;else im.remove()}catch{im.remove()}}
+  const body=`> Aus «${f.name}» übernommen${t?` · Auftrag: ${t.title}`:''}\n\n`+htmlToMd(box);
+  const n={title:f.name.replace(/\.docx$/i,'').slice(0,120),moduleId:(t&&t.moduleId)||'',taskId:f.taskId||'',date:today(),body,pinned:false,summary:'',template:'leer',createdAt:Date.now(),updatedAt:Date.now()};
+  try{await save('notes',{id:nid,...n},true)}catch{return}
+  if(!S.notes.some(x=>x.id===nid))S.notes.push({id:nid,...n});
+  if($('#sheetForm'))await tkEnsure(true);dxClose();closeSheet();UI.noteMode='edit';LS.set('noteMode','edit');go('notizen',{noteId:nid});
+  toast('Notiz erstellt. Das Original-Word bleibt am Auftrag.');
+}
+async function tkAct(act,el){const id=el.dataset.id;el.closest('details.menu')?.removeAttribute('open');
+  if(act==='tk-pdf'){if(!S.pdfs.some(d=>d.id===id))return true;if($('#sheetForm')&&!await tkEnsure(true))return true;pdOpen(id);return true}
+  if(act==='tk-unpdf'){const d=S.pdfs.find(x=>x.id===id);if(d){const nd={...d,taskId:''};await save('pdfs',nd,true).catch(()=>{});Object.assign(d,nd);tkRefresh()}return true}
+  if(act==='tk-view'){dxOpen(id);return true}
+  if(act==='tk-dxclose'){dxClose();return true}
+  if(act==='tk-ver'){const i=$('#tk-ver');i.dataset.id=id;i.click();return true}
+  if(act==='tk-tonote'){await tkToNote(id);return true}
+  if(act==='tk-fdel'){const f=S.files.find(x=>x.id===id);if(!f||!confirm(`«${f.name}» vom Auftrag entfernen und löschen?`))return true;await remove('files',id);S.files=S.files.filter(x=>x.id!==id);tkRefresh();return true}
+  if(act==='tk-note'){await flushNote();if($('#sheetForm')&&!await tkEnsure(true))return true;closeSheet();go('notizen',{noteId:id});return true}
+  if(act==='tk-unnote'){const n=S.notes.find(x=>x.id===id);if(n){const nn={...n,taskId:''};await save('notes',nn,true).catch(()=>{});Object.assign(n,nn);tkRefresh()}return true}
+  return false;
+}
+(()=>{for(const [i,acc,mul] of [['tk-file','.pdf,application/pdf,.doc,.docx,.odt,.rtf,.pages,.txt,.md,.ppt,.pptx,.key,.xls,.xlsx,.numbers,.csv,.zip,image/*',true],['tk-ver','*/*',false]]){const el=document.createElement('input');el.type='file';el.id=i;el.accept=acc;el.multiple=mul;el.hidden=true;document.body.appendChild(el)}})();
 async function offerDownload(filename,data,type){
   let dl=null;try{dl=await window.claude?.use?.('downloads')}catch{}
   if(dl){try{await dl.save({filename,data});return true}catch(e){if(e&&e.code!=='declined')toast('Download fehlgeschlagen.');return false}}
@@ -2785,6 +2912,9 @@ document.addEventListener('change',async e=>{
   else if(id==='nf'){UI.noteFilter=e.target.value;$('#noteList').innerHTML=noteListHtml()}
   else if(id==='cm'){UI.cardModule=e.target.value;render()}
   else if(id==='imp-file'){const fs=[...e.target.files];e.target.value='';if(fs.length)await importFiles(fs)}
+  else if(id==='tk-file'){const fs=[...e.target.files];e.target.value='';if(fs.length)await tkUpload(fs)}
+  else if(id==='tk-ver'){const f=e.target.files[0];const fid=e.target.dataset.id;e.target.value='';if(f&&fid)await tkNewVersion(fid,f)}
+  else if(id==='tk-link'){const v=e.target.value;e.target.value='';if(v)await tkLinkPdf(v)}
   else if(id==='ne-file'||id==='wb-file'){const f=e.target.files[0];e.target.value='';if(!f)return;if(id==='wb-file')await wbAddImage(f);else await textAddImage(f)}
   else if(id==='importFile'){
     const f=e.target.files[0];if(!f)return;
@@ -2952,7 +3082,8 @@ function formHtml(col,o){
     <div class="row2">${f('moduleId','Modul',`<select id="f-moduleId" name="moduleId">${modOpts(o.moduleId)}</select>`)}${f('kind','Art',`<select id="f-kind" name="kind">${KINDS.map(k=>`<option${(o.kind||'Auftrag')===k?' selected':''}>${k}</option>`).join('')}</select>`)}</div>
     <div class="row3">${f('due-t','Fällig am',dateField('f-due','due',o.due||'',{label:'Fällig am'}))}${f('status','Status',`<select id="f-status" name="status">${[['offen','Offen'],['laufend','In Arbeit'],['erledigt','Erledigt']].map(([k,l])=>`<option value="${k}"${(o.status||'offen')===k?' selected':''}>${l}</option>`).join('')}</select>`)}${f('priority','Priorität',`<select id="f-priority" name="priority">${[['hoch','Hoch'],['normal','Normal'],['tief','Tief']].map(([k,l])=>`<option value="${k}"${(o.priority||'normal')===k?' selected':''}>${l}</option>`).join('')}</select>`)}</div>
     <div class="field"><span class="lbl">Teilschritte</span><div class="subs" id="subs">${(o.subtasks||[]).map(subRow).join('')}</div><button type="button" class="link" data-act="subadd" style="align-self:flex-start">+ Teilschritt</button></div>
-    ${f('details','Details',`<textarea id="f-details" name="details" placeholder="Anforderungen, Umfang, Links…">${v('details')}</textarea>`)}`;
+    ${f('details','Details',`<textarea id="f-details" name="details" placeholder="Anforderungen, Umfang, Links…">${v('details')}</textarea>`)}
+    <div class="field"><span class="lbl">Dokumente</span><div class="tk-docs" id="tk-docs">${tkDocsHtml(o.id)}</div></div>`;
   if(col==='grades')return `<h2>${o.id?'Note bearbeiten':'Neue Note'}</h2>
     ${S.modules.length?'':'<p class="hint">Leg zuerst ein Modul an, damit die Note einem Modul zugeordnet werden kann.</p>'}
     ${f('title','Prüfung',`<input id="f-title" name="title" required value="${v('title')}" placeholder="z.B. Zwischenprüfung">`)}
@@ -3076,6 +3207,7 @@ document.addEventListener('click',async e=>{
   else if(act==='wb-png')wbExportPng();
   else if(act==='wb-pressure'){WB.pressure=!WB.pressure;LS.set('wbPressure',WB.pressure);el.textContent=WB.pressure?'Druckempfindlicher Pencil: an':'Druckempfindlicher Pencil: aus';toast(WB.pressure?'Der Strich wird dicker, je fester du drückst und je flacher du den Pencil hältst.':'Der Pencil zeichnet jetzt gleichmässig dick.')}
   else if(act==='file-open')openFile(el.dataset.id);
+  else if(act&&act.startsWith('tk-')&&await tkAct(act,el))return;
   else if(act==='file-del'){const f=S.files.find(x=>x.id===el.dataset.id);if(!f||!confirm(`«${f.name}» aus der Notiz entfernen?`))return;await remove('files',f.id);S.files=S.files.filter(x=>x.id!==f.id);refreshAside()}
   else if(act==='learn')startLearn(el.dataset.note||'');
   else if(act==='flip'){UI.learn.shown=true;render()}
@@ -3120,6 +3252,7 @@ document.addEventListener('click',async e=>{
     if(!el.dataset.armed){el.dataset.armed='1';const t=el.textContent;el.textContent='Wirklich löschen?';setTimeout(()=>{if(el.isConnected){delete el.dataset.armed;el.textContent=t}},3500);return}
     if(col==='notes'){clearTimeout(noteTimer);noteTimer=null;UI.noteId=null;WB.dirty=false;WB.noteId=null;for(const b of boardsOf(id))await remove('boards',b.id);for(const m of S.media.filter(x=>x.noteId===id))await remove('media',m.id);for(const f of S.files.filter(x=>x.noteId===id))await remove('files',f.id);if(UI.cls&&UI.cls.noteId===id){UI.cls=null;LS.set('cls',null);document.body.classList.remove('in-class')}}
     if(col==='modules'&&UI.moduleId===id)UI.moduleId=null;
+    if(col==='tasks')await tkDocsCleanup(id);
     closeSheet();await remove(col,id);toast('Gelöscht');render();
   }
   else if(act==='clear-examples'){
@@ -3219,11 +3352,11 @@ function pdModuleSec(m){const ds=pdDocs().filter(d=>d.moduleId===m.id);
   return `<section class="section"><div class="section-head"><h2>PDFs</h2><label class="link" for="pd-file" style="cursor:pointer">+ PDF</label></div>
     ${ds.length?`<div class="pd-grid small">${ds.map(pdCard).join('')}</div>`:'<ul class="list"><li class="empty">Noch keine PDFs. Importiere Skripte oder Aufgabenblätter und schreib direkt darauf.</li></ul>'}</section>`}
 
-async function pdImport(files){
+async function pdImport(files,opt={}){
   const pdfs=[...files].filter(f=>/\.pdf$/i.test(f.name)||f.type==='application/pdf');
   if(!pdfs.length){toast('Bitte wähle eine PDF-Datei.');return}
   let lib;try{lib=await loadPdfJs()}catch{toast('Für PDFs braucht die App einmal Internet (PDF-Leser wird geladen).');return}
-  const moduleId=UI.view==='module'&&UI.moduleId?UI.moduleId:(UI.view==='dokumente'?UI.pdModule:'')||'';
+  const moduleId=opt.moduleId!==undefined?opt.moduleId:UI.view==='module'&&UI.moduleId?UI.moduleId:(UI.view==='dokumente'?UI.pdModule:'')||'';
   let last=null,n=0;
   for(const f of pdfs.slice(0,12)){
     toast(`«${f.name}» wird importiert…`);
@@ -3235,13 +3368,14 @@ async function pdImport(files){
     const pages=[];for(let i=1;i<=pdf.numPages;i++){const v=(await pdf.getPage(i)).getViewport({scale:1});pages.push({id:wbUid(),n:i,w:Math.round(v.width*10)/10,h:Math.round(v.height*10)/10})}
     let cover='';try{cover=await pdCoverFrom(pdf,pages[0],[])}catch{}
     const wide=pages.filter(q=>q.w>q.h).length>pages.length/2;
-    const d={id,title:f.name.replace(/\.pdf$/i,'').slice(0,120),moduleId,layout:wide?LS.get('pdLayout','right'):'normal',file:{name:f.name.slice(0,180),size:f.size,pages:pdf.numPages},pages,cover,createdAt:Date.now(),openedAt:Date.now()};
+    const d={id,title:f.name.replace(/\.pdf$/i,'').slice(0,120),moduleId,...(opt.taskId?{taskId:opt.taskId}:{}),layout:wide?LS.get('pdLayout','right'):'normal',file:{name:f.name.slice(0,180),size:f.size,pages:pdf.numPages},pages,cover,createdAt:Date.now(),openedAt:Date.now()};
     pdCacheSet(id,pdf);
     try{await save('pdfs',d,true)}catch{await idbDel(pdKey(id));continue}
     if(!S.pdfs.some(x=>x.id===id))S.pdfs.push(d);last=d;n++;
   }
-  if(!last)return;
-  render();if(n===1)pdOpen(last.id);else toast(`${n} PDFs importiert.`);
+  if(!last)return null;
+  if(opt.quiet){render();return last}
+  render();if(n===1)pdOpen(last.id);else toast(`${n} PDFs importiert.`);return last;
 }
 function pdNewSheet(){const mid=UI.view==='module'&&UI.moduleId?UI.moduleId:UI.pdModule||'';const paper=LS.get('pdPaper','grid');
   openSheet(`<form id="pdNewForm"><h2>Leeres Heft</h2>
