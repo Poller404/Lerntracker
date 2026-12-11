@@ -1680,8 +1680,10 @@ function calAutoMod(it){
     if(sc>bs){bs=sc;best=m.id}}
   return CAL.auto[ck]=best;
 }
+/* «Reserve»-Termine sind freie Zeit: kein Modul, kein Unterricht */
+const calFree=t=>/(^|[^a-zäöüß])reserve/i.test(String(t||''));
 /* null = ignoriert, '' = ohne Modul */
-function calMod(it){const v=(S.settings.calMap||{})[calKey(it.t)];if(v==='-')return null;if(v&&mod(v))return v;return calAutoMod(it)}
+function calMod(it){const v=(S.settings.calMap||{})[calKey(it.t)];if(v==='-')return null;if(v&&mod(v))return v;if(calFree(it.t))return null;return calAutoMod(it)}
 function calLink(it){const m=((it.r||'')+' '+(it.x||'')).match(/https?:\/\/[^\s<>"]*(?:teams\.microsoft|teams\.live|zoom\.us|webex|meet\.google|whereby)[^\s<>"]*/i);return m?m[0]:''}
 function calLesson(it){const mid=calMod(it);if(mid===null)return null;
   return {id:'cal:'+it.d+':'+it.s.replace(':','')+':'+hsh(calKey(it.t)),cal:true,moduleId:mid,title:it.t,start:it.s,end:it.e,room:it.r||'',link:calLink(it),desc:it.x||'',cancelled:!!it.c,date:it.d}}
@@ -1853,7 +1855,12 @@ async function calMakeModules(){
   const map={...(S.settings.calMap||{})};const made={...(S.settings.calMade||{})};let n=0,changed=false;
   const used=Array(8).fill(0);for(const m of S.modules)if(!m.archived)used[(m.color||0)%8]++;
   const gs=calGroups();const cnt={};for(const g of gs){const k=modNorm(calModName(g.t).name);cnt[k]=(cnt[k]||0)+g.n}
+  for(const m of S.modules.slice()){if(!m.fromCal||!calFree(m.name))continue;  // früher angelegtes «Reserve»-Modul ohne eigene Daten entfernen
+    if(COLS.some(c=>c!=='modules'&&c!=='cal'&&(S[c]||[]).some(x=>x.moduleId===m.id)))continue;
+    for(const k in map)if(map[k]===m.id){delete map[k];changed=true}
+    await remove('modules',m.id);S.modules=S.modules.filter(x=>x.id!==m.id);changed=true}
   for(const g of gs){
+    if(calFree(g.t))continue;                                      // «Reserve» = frei, kein Modul
     const cur=map[g.k];if(cur==='-'||(cur&&mod(cur)))continue; // ignoriert oder schon zugeordnet
     if(calAutoMod(g.it))continue;                                  // passendes Modul gibt es schon
     const {name,code}=calModName(g.t);const nk=modNorm(name);if(!nk)continue;
