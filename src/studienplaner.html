@@ -6055,6 +6055,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act=
 #ckP .ck-keys button{flex:1 1 0;min-width:0;height:30px;padding:0 4px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font:600 .9rem/1 var(--f-body);cursor:pointer}
 #ckP .ck-keys button:active{background:var(--accent-soft)}
 #ckP .ck-keys button[data-k="frac"]{color:var(--accent)}
+#ckP .ck-clr{border:0;background:none;padding:0;font:inherit;color:var(--accent);text-decoration:underline;cursor:pointer}
 #ckP .ck-as small{font-size:.75rem;opacity:.85}
 @media (pointer:coarse){#ckP .ck-keys button{height:36px}}
 #ckP .ck-as{font-size:.82rem;color:var(--muted);margin-top:5px;min-height:1.1em;overflow-wrap:anywhere}
@@ -6119,10 +6120,10 @@ const SUP={'⁰':'0','¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','�
 /* Buchstaben mit Sonderbedeutung in math.js (i = imaginär, e = Euler) werden umbenannt */
 const VMAP={i:'v_i',e:'v_e',E:'v_E'};const VBACK={v_i:'i',v_e:'e',v_E:'E'};
 /* Texterkennung von Scans liefert oft ähnlich aussehende Zeichen aus anderen Schriften (kyrillisch У statt y) oder kursive Mathe-Buchstaben */
-const HOMO={'а':'a','в':'b','е':'e','к':'k','м':'m','н':'n','о':'o','р':'p','с':'c','т':'t','у':'y','х':'x','ь':'b','ј':'j','і':'i','ѕ':'s','А':'A','В':'B','Е':'E','К':'K','М':'M','Н':'H','О':'O','Р':'P','С':'C','Т':'T','У':'y','Х':'x','α':'a','β':'b','γ':'y','ε':'e','ι':'i','κ':'k','ν':'v','ο':'o','ρ':'p','τ':'t','υ':'u','χ':'x','ω':'w','Χ':'X','ı':'i','ℓ':'l','ʏ':'y','×':'*','∶':':','⁄':'/','∕':'/','—':'-'};
+const HOMO={'∗':'*','⁎':'*','✱':'*','⋆':'*','⨯':'*','✕':'*','✖':'*','∙':'*','⋅':'*','•':'*','‒':'-','―':'-','﹣':'-','⨸':'/','➗':'/','а':'a','в':'b','е':'e','к':'k','м':'m','н':'n','о':'o','р':'p','с':'c','т':'t','у':'y','х':'x','ь':'b','ј':'j','і':'i','ѕ':'s','А':'A','В':'B','Е':'E','К':'K','М':'M','Н':'H','О':'O','Р':'P','С':'C','Т':'T','У':'y','Х':'x','α':'a','β':'b','γ':'y','ε':'e','ι':'i','κ':'k','ν':'v','ο':'o','ρ':'p','τ':'t','υ':'u','χ':'x','ω':'w','Χ':'X','ı':'i','ℓ':'l','ʏ':'y','×':'*','∶':':','⁄':'/','∕':'/','—':'-'};
 const HOMO_RE=new RegExp('['+Object.keys(HOMO).join('')+']','g');
 const deHomo=s=>String(s||'').replace(/[\u00BC-\u00BE\u2150-\u215E]/g,m=>'('+m.normalize('NFKC').replace('\u2044','/')+')').replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+/g,m=>'\u0001'+m+'\u0002').split(/(\u0001[^\u0002]*\u0002)/).map(x=>x[0]==='\u0001'?x.slice(1,-1):x.normalize('NFKC')).join('').replace(HOMO_RE,c=>HOMO[c]);
-function norm(s){return deHomo(s)
+function norm(s){return deHomo(s).replace(/[\u00AD\u200B-\u200F\u2060\uFEFF]/g,'').replace(/(^|[^\d.,])(\d+)\s+(\d+)\s*\/\s*(\d+)(?![\d.])/g,'$1($2+$3/$4)')
   .replace(/[–—−‐‑﹣－]/g,'-').replace(/[·×∙⋅•✕]/g,'*').replace(/[÷:]/g,'/')
   .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+/g,m=>'^'+(m.length>1?'(':'')+[...m].map(c=>SUP[c]).join('')+(m.length>1?')':''))
   .replace(/(\d),(?=\d)/g,'$1.').replace(/[[{]/g,'(').replace(/[\]}]/g,')').replace(/π/g,'pi')
@@ -6155,8 +6156,17 @@ function toMath(src){const s=norm(src);const out=[];let i=0;const T=(k,v)=>out.p
     return tk[j]&&(tk[j].k==='num'||tk[j].k==='var')?j+1:j};
   const factor=j=>{let e=atom(j);while(tk[e]&&tk[e].k==='op'&&tk[e].v==='^')e=atom(e+1);return e};
   const wrap=new Map();
-  tk.forEach((t,i)=>{if(t.k!=='op'||t.v!=='/')return;let e=factor(i+1),n=0;while(tk[e]&&tk[e].k==='imp'){e=factor(e+1);n++}if(n){wrap.set(i+1,(wrap.get(i+1)||'')+'(');wrap.set(-e,(wrap.get(-e)||'')+')')}});
-  let r='';tk.forEach((t,i)=>{if(wrap.has(-i))r+=wrap.get(-i);if(wrap.has(i))r+=wrap.get(i);r+=t.v});if(wrap.has(-tk.length))r+=wrap.get(-tk.length);
+  /* Rückwärts: Anfang des Faktors bzw. des Produkts ohne Malpunkt vor dem / */
+  const atomB=j=>{const t=tk[j];if(!t)return -1;if(t.k===')'){let d=0;for(;j>=0;j--){if(tk[j].k===')')d++;else if(tk[j].k==='('&&--d===0)return tk[j-1]&&tk[j-1].k==='fn'?j-1:j}return -1}return t.k==='num'||t.k==='var'?j:-1};
+  const factorB=j=>{let s=atomB(j);while(s>1&&tk[s-1].k==='op'&&tk[s-1].v==='^'){const s2=atomB(s-2);if(s2<0)break;s=s2}return s};
+  const cls=new Map();const add=(k,v)=>{const M=k<0||Object.is(k,-0)?cls:wrap;k=Math.abs(k);M.set(k,(M.get(k)||'')+v)};
+  let lastEnd=-1;
+  tk.forEach((t,i)=>{if(t.k!=='op'||t.v!=='/')return;let e=factor(i+1),n=0;while(tk[e]&&tk[e].k==='imp'){e=factor(e+1);n++}
+    /* «30ay/25xz» ist ein Bruch: links und rechts je zusammen, und der ganze Bruch als Einheit */
+    let s0=factorB(i-1),m=0;while(s0>1&&tk[s0-1].k==='imp'){const s2=factorB(s0-2);if(s2<0)break;s0=s2;m++}
+    if((n||m)&&s0>lastEnd&&s0>=0){add(s0,'(('.slice(0,m?2:1));if(m)add(-i,')');if(n)add(i+1,'(');add(-e,n?'))':')');lastEnd=e}
+    else if(n){add(i+1,'(');add(-e,')');lastEnd=Math.max(lastEnd,e)}});
+  let r='';tk.forEach((t,i)=>{if(cls.has(i))r+=cls.get(i);if(wrap.has(i))r+=wrap.get(i);r+=t.v});if(cls.has(tk.length))r+=cls.get(tk.length);
   return r}
 function parse(src){const M=K.M;const s=toMath(src);if(!s)throw new Error('leer');let n;try{n=M.parse(s)}catch(e){throw new Error(/Unexpected end/.test(e.message)?'Ausdruck ist unvollständig':/Parenthesis/i.test(e.message)?'Klammern stimmen nicht':'Ausdruck nicht lesbar')}
   const vars=new Set();n.traverse((x,path,par)=>{if(x.isSymbolNode&&!(par&&par.isFunctionNode&&path==='fn')&&x.name!=='pi')vars.add(x.name)});return {n,c:n.compile(),vars,src:s}}
@@ -6212,7 +6222,7 @@ function red(R){let {n,d}=R;const dc=pConst(d);
   if(pConst(d)!=null)return red({n,d});
   return {n,d}}
 /* Krumme Dezimalzahlen (0.08333…) als ganzzahligen Bruch schreiben: 2y/24y → 1/12 */
-function nice(R){const all=[...R.n.values(),...R.d.values()];const ok=c=>Math.abs(c*1000-Math.round(c*1000))<1e-6;
+function nice(R,frac){const all=[...R.n.values(),...R.d.values()];const ok=c=>frac?Number.isInteger(c):Math.abs(c*1000-Math.round(c*1000))<1e-6;
   if(pConst(R.d)===1&&all.every(t=>ok(t.c)))return R;
   let k=0;for(let i=1;i<=5000;i++)if(all.every(t=>Math.abs(t.c*i-Math.round(t.c*i))<1e-6*Math.max(1,Math.abs(t.c*i)))){k=i;break}
   if(!k)return R;const sc=P=>{const o=new Map();for(const [key,t] of P)o.set(key,{c:Math.round(t.c*k),v:t.v});return o};
@@ -6220,7 +6230,25 @@ function nice(R){const all=[...R.n.values(),...R.d.values()];const ok=c=>Math.ab
   const dv=P=>{for(const t of P.values())t.c/=g;return P};n=dv(n);d=dv(d);
   if(pConst(d)!=null&&pConst(d)<0){n=pAdd(new Map(),n,-1);d=pAdd(new Map(),d,-1)}
   return {n,d}}
-function solution(P){try{const R=nice(red(rat(P.n)));return {R}}catch{try{return {node:K.M.simplify(P.n)}}catch{return {node:P.n}}}}
+/* Gemeinsame Klammer-Faktoren kürzen: (ax + bx)/(a² − b²) → x/(a − b). Kandidaten sind die Summen, die in der Aufgabe vorkommen,
+   ohne gemeinsamen Zahl- und Variablenfaktor (3a + 3b → a + b). Geteilt wird nur, wenn es in Zähler und Nenner ohne Rest aufgeht. */
+function lexCmp(a,b){const ks=[...new Set([...Object.keys(a.v),...Object.keys(b.v)])].sort();for(const k of ks){const d=(a.v[k]||0)-(b.v[k]||0);if(d)return d}return 0}
+const lt=P=>{let m=null;for(const t of P.values())if(!m||lexCmp(t,m)>0)m=t;return m};
+function pDiv(A,B){const b=lt(B);if(!b)return null;let Rm=A,Q=new Map();
+  for(let i=0;i<400&&Rm.size;i++){const t=lt(Rm);const v={};for(const k in t.v){const e=t.v[k]-(b.v[k]||0);if(e<0)return null;if(e)v[k]=e}for(const k in b.v)if(!(k in t.v))return null;
+    const q=new Map([[mk(v),{c:cl(t.c/b.c),v}]]);Q=pAdd(Q,q);Rm=pAdd(Rm,pMul(q,B),-1)}
+  return Rm.size?null:Q}
+function prim(P){const ts=[...P.values()];if(ts.length<2)return null;const g={};for(const x of new Set(ts.flatMap(t=>Object.keys(t.v))))g[x]=Math.min(...ts.map(t=>t.v[x]||0));
+  const gc=ts.every(t=>Number.isInteger(t.c))?ts.reduce((a,t)=>gcd(a,t.c),0)||1:1;const o=new Map();
+  for(const t of ts){const v={};for(const x in t.v){const e=t.v[x]-(g[x]||0);if(e)v[x]=e}o.set(mk(v),{c:cl(t.c/gc),v})}
+  return lt(o).c<0?pAdd(new Map(),o,-1):o}
+function cands(...nodes){const out=[],seen=new Set();
+  for(const n of nodes)n.traverse(x=>{if(!(x.isOperatorNode&&(x.fn==='add'||x.fn==='subtract')))return;try{const r=rat(x);if(pConst(r.d)!==1)return;const f=prim(r.n);if(!f||f.size<2)return;const k=[...f.keys()].sort().join('|')+[...f.values()].map(t=>t.c).join(',');if(!seen.has(k)){seen.add(k);out.push(f)}}catch{}});
+  return out.sort((a,b)=>a.size-b.size)}
+function cancel(Rr,cs){let {n,d}=Rr;if(pConst(d)!=null)return Rr;let hit=false;
+  for(const f of cs)for(let i=0;i<6;i++){const a=pDiv(n,f),b=pDiv(d,f);if(!a||!b)break;n=a;d=b;hit=true}
+  return hit?red({n,d}):Rr}
+function solution(P){try{const R=nice(cancel(red(rat(P.n)),cands(P.n)),!/\d\.\d/.test(P.src));return {R}}catch{try{return {node:K.M.simplify(P.n)}}catch{return {node:P.n}}}}
 const vn=x=>VBACK[x]||x;
 function fmtNum(c){return String(cl(c))}
 function polyTxt(P,html){const t=[...P.values()];if(!t.length)return '0';
@@ -6237,11 +6265,16 @@ function plain(n,keep){let s=n.toString({parenthesis:keep?'keep':'auto'});
   return s}
 const supH=s=>H(s).replace(/\^\(([^()]*)\)/g,'<sup>$1</sup>').replace(/\^(−?[\w.]+)/g,'<sup>$1</sup>');
 function strip(n){while(n&&n.isParenthesisNode)n=n.content;return n}
-function pretty(n,keep){n=strip(n);
-  if(n.isOperatorNode&&n.fn==='unaryMinus'){const a=strip(n.args[0]);if(a.isOperatorNode&&a.op==='/')return '−'+pretty(a,keep)}
-  if(n.isOperatorNode&&n.op==='/'&&n.args.length===2)return `<span class="fr"><span>${supH(plain(strip(n.args[0]),keep))}</span><span>${supH(plain(strip(n.args[1]),keep))}</span></span>`;
-  /* Summe von Brüchen: jeden Bruch einzeln darstellen */
-  if(n.isOperatorNode&&(n.fn==='add'||n.fn==='subtract')&&hasFrac(n)&&!(n.args[1].isOperatorNode&&['add','subtract'].includes(n.args[1].fn)))return pretty(n.args[0],keep)+(n.fn==='add'?' + ':' − ')+pretty(n.args[1],keep);
+function pretty(n,keep){
+  const isSum=x=>{x=strip(x);return x.isOperatorNode&&(x.fn==='add'||x.fn==='subtract')};
+  const wrap=x=>isSum(x)&&!x.isParenthesisNode?'('+pretty(x,keep)+')':pretty(x,keep);
+  if(n.isParenthesisNode){const c=strip(n);if(!hasFrac(c))return supH(plain(n,keep));return c.isOperatorNode&&c.op==='/'&&!hasFrac(c.args[0])&&!hasFrac(c.args[1])?pretty(c,keep):'('+pretty(c,keep)+')'}
+  if(!n.isOperatorNode||!hasFrac(n))return supH(plain(n,keep));
+  const [A,B]=n.args;
+  if(n.op==='/'&&n.args.length===2){if(!hasFrac(A)&&!hasFrac(B))return `<span class="fr"><span>${supH(plain(strip(A),keep))}</span><span>${supH(plain(strip(B),keep))}</span></span>`;return wrap(A)+' : '+wrap(B)}
+  if(n.fn==='unaryMinus')return '−'+wrap(A);
+  if(n.fn==='add'||n.fn==='subtract')return pretty(A,keep)+(n.fn==='add'?' + ':' − ')+(isSum(B)?'('+pretty(B,keep)+')':pretty(B,keep));
+  if(n.fn==='multiply')return wrap(A)+' · '+wrap(B);
   return supH(plain(n,keep))}
 const hasFrac=n=>{let f=false;n.traverse(x=>{if(x.isOperatorNode&&x.op==='/')f=true});return f};
 
@@ -6279,8 +6312,14 @@ function readItems(items){items=items.filter(t=>t.flat&&t.s.trim());if(!items.le
     if(!g0.length)groups.push([c]);else{const g=g0[0];for(const o of g0.slice(1)){g.push(...o);groups.splice(groups.indexOf(o),1)}g.push(c)}}
   const parts=rows.inl.map(w=>({x:w.x0,s:w.s}));
   for(const g of groups){const x=Math.min(...g.map(c=>c.x0));const tp=g.filter(c=>c.r==='t').flatMap(c=>c.ws),bt=g.filter(c=>c.r==='b').flatMap(c=>c.ws);
-    parts.push({x,s:tp.length&&bt.length?`(${join(tp)})/(${join(bt)})`:join([...tp,...bt])})}
-  return parts.sort((a,b)=>a.x-b.x).map(p=>p.s).join(' ').replace(/\s+/g,' ').trim()}
+    if(tp.length&&bt.length){const N=join(tp),D=join(bt);const sp=v=>/^[0-9a-zA-Z.,]+$/.test(v.replace(/\^\(\w+\)/g,''))?v:`(${v})`;parts.push({x,x1:Math.max(...g.map(c=>c.x1)),s:`${sp(N)}/${sp(D)}`,fr:1,num:/^\d+$/.test(N)&&/^\d+$/.test(D)?[N,D]:null})}
+    else parts.push({x,s:join([...tp,...bt])})}
+  parts.sort((a,b)=>a.x-b.x);
+  /* Gemischte Zahl: «6» direkt vor dem Bruch «3/5» heisst 6 + 3/5 */
+  for(let i=0;i+1<parts.length;i++){const a=parts[i],b=parts[i+1],m=/^([-–−]?\s*)(\d+)$/.exec(a.s.trim());if(m&&b.num){a.s=`${m[1]}(${m[2]}+${b.num[0]}/${b.num[1]})`;parts.splice(i+1,1)}}
+  /* Nach ÷ oder : gehört der ganze Bruch zusammen */
+  parts.forEach((p,i)=>{if(p.fr&&i&&/[÷:\/]\s*$/.test(parts[i-1].s))p.s=`(${p.s})`});
+  return parts.map(p=>p.s).join(' ').replace(/\s+/g,' ').trim()}
 /* Antippen: alle Textstücke, die mit der Zeile unter dem Finger zusammenhängen (Brüche über mehrere Zeilen) */
 function lineAt(items,x,y){items=items.filter(t=>t.flat&&t.s.trim());const hit=items.filter(t=>y>=t.y0-3&&y<=t.y1+3);if(!hit.length)return null;
   let y0=Math.min(...hit.map(t=>t.y0)),y1=Math.max(...hit.map(t=>t.y1));let grew=true;
@@ -6306,7 +6345,8 @@ function setTask(s,noText){const ti=q('#ckTask'),ri=q('#ckRes');if(!ti)return;
   const parts=s?splitEq(s):[];let v=parts.length>1&&/^[A-Za-z]$/.test(parts[0])?parts.slice(1,2).join(''):(parts[0]||'');
   ri.value='';verdict(null);K.raw='';K.fromPdf=false;
   /* Unbrauchbarer Text (typisch bei gescannten Blättern): Feld leeren, damit man die Aufgabe gleich hineinschreiben kann */
-  if(v&&K.M){try{parse(v)}catch{K.raw=v;v=''}}
+  /* Nicht alles verstanden: Text trotzdem stehen lassen (oft fehlt nur wenig), Hinweis mit «Feld leeren» */
+  if(v&&K.M){try{parse(v)}catch(e){K.raw=e.message||'unklar'}}
   ti.value=v;K.fromPdf=!!v;
   if(noText)say(PD.pdf?'Hier steht kein lesbarer Text. Schreib die Aufgabe ins Feld.':'Kein PDF-Text vorhanden. Schreib die Aufgabe ins Feld.');
   preview('ckTask');preview('ckRes');
@@ -6345,18 +6385,20 @@ function panel(){let el=q('#ckP');if(el)return el;el=document.createElement('sec
   el.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(e.target.tagName==='INPUT')e.target.blur();else setOn(false)}if(e.altKey&&e.code==='KeyK')e.preventDefault()});
   el.addEventListener('click',e=>{const b=e.target.closest('[data-ck]');if(!b)return;const a=b.dataset.ck;
     if(a==='close')setOn(false);else if(a==='sol'){const s=q('#ckSol');if(s){s.hidden=!s.hidden;b.textContent=s.hidden?'Lösung zeigen':'Lösung ausblenden'}}
-    else if(a==='mark')mark();else if(a==='next'){K.sel=null;drawBox();q('#ckTask').value='';q('#ckRes').value='';preview('ckTask');preview('ckRes');verdict(null)}});
+    else if(a==='mark')mark();else if(a==='clr'){const t=q('#ckTask');t.value='';K.fromPdf=false;preview('ckTask');if(!coarse())t.focus()}else if(a==='next'){K.sel=null;drawBox();q('#ckTask').value='';q('#ckRes').value='';preview('ckTask');preview('ckRes');verdict(null)}});
   return el}
 function hint(){const h=q('#ckHint');if(!h)return;
   h.textContent=coarse()?'Rahmen mit dem Pencil um die Aufgabe ziehen oder mit dem Finger auf die Zeile tippen. Dein Resultat schreibst du mit dem Pencil direkt ins Feld, das iPad macht daraus Text.'
     :'Rahmen um die Aufgabe ziehen oder auf die Zeile klicken, dann dein Resultat eintippen und Enter drücken.'}
 let pvT={};
 function preview(id){const inp=q('#'+id),out=q('#'+id+'As');if(!inp||!out)return;const v=inp.value.trim();out.classList.remove('err');
-  if(!v){if(id==='ckTask'&&K.raw){out.classList.add('err');out.innerHTML=`Der Text an dieser Stelle ist nicht sauber lesbar (gelesen: «${H(K.raw)}»), typisch bei gescannten Blättern. Schreib die Aufgabe mit dem Pencil ins Feld, Brüche mit dem Knopf <b>a/b</b>.`}else out.textContent='';return}
+  if(!v){out.textContent='';return}
   if(!K.M){out.textContent='';loadMath().then(()=>preview(id)).catch(()=>{});return}
   clearTimeout(pvT[id]);pvT[id]=setTimeout(()=>{try{const parts=id==='ckTask'?[v]:norm(v).split('=').filter(x=>x.trim());
       out.innerHTML='So verstanden: <span class="m">'+parts.map(x=>pretty(parse(x).n,true)).join(' = ')+'</span>'+(id==='ckTask'&&K.fromPdf?'<br><small>Aus dem PDF gelesen. Stimmt es nicht, im Feld korrigieren.</small>':'')}
-    catch(e){out.classList.add('err');out.textContent=e.message}},120)}
+    catch(e){out.classList.add('err');
+      if(id==='ckTask'&&K.fromPdf)out.innerHTML=`Aus dem PDF gelesen, aber nicht ganz verständlich: ${H(e.message)}. Korrigiere die Stelle im Feld oder <button type="button" class="ck-clr" data-ck="clr">Feld leeren</button> und die Aufgabe mit dem Pencil hineinschreiben (Brüche mit <b>a/b</b>).`;
+      else out.textContent=e.message}},120)}
 function verdict(v){const el=q('#ckV');if(!el)return;K.last=v;if(!v){el.hidden=true;el.innerHTML='';drawBox();return}
   el.hidden=false;el.className='ck-v '+v.cls;el.innerHTML=v.html;drawBox(v.cls==='info'?'':v.cls)}
 async function check(){const ts=q('#ckTask').value.trim(),rs=q('#ckRes').value.trim();
@@ -6373,7 +6415,7 @@ async function check(){const ts=q('#ckTask').value.trim(),rs=q('#ckRes').value.t
   const last=steps[steps.length-1];const ok=last.ok===true&&steps.every(s=>s.ok===true);
   if(steps.some(s=>s.ok===null)){verdict({cls:'info',html:'<p>Das kann ich nicht sicher vergleichen (z. B. Division durch null). Prüfe die Schreibweise.</p>'});return}
   let html,warn=false;
-  if(ok){const simp=isSimple(last.P,sol);
+  if(ok){const simp=isSimple(last.P,sol,T);
     html=simp?`<div class="t">${svg(I_OK)}Richtig</div><p>Dein Resultat ist gleich wie die Aufgabe${steps.length>1?', alle Schritte stimmen':''}.</p>`
       :`<div class="t">${svg(I_OK)}Stimmt, aber noch nicht fertig</div><p>Dein Ausdruck ist gleich wie die Aufgabe, lässt sich aber noch weiter ausrechnen, zusammenfassen oder kürzen.</p>`;warn=!simp}
   else{const bad=steps.findIndex(s=>!s.ok);
@@ -6396,7 +6438,7 @@ function checkEq(tp,rs){const M=K.M;let L,R;try{L=parse(tp[0]);R=parse(tp[1])}ca
   let ok=false;try{const d=num(D.evaluate(sc));ok=!!d&&Math.hypot(d.re,d.im)<1e-8*Math.max(1,Math.abs(num(L.c.evaluate(sc)).re))}catch{}
   verdict({cls:ok?'ok':'bad',ok,html:`<div class="t">${svg(ok?I_OK:I_BAD)}${ok?'Richtig':'Stimmt nicht'}</div><p>${ok?'Eingesetzt geht die Gleichung auf.':'Eingesetzt geht die Gleichung nicht auf.'}</p><div class="ck-links">${solB}${K.sel?`<button class="btn ghost small" type="button" data-ck="mark">${ok?'✓':'✗'} aufs Blatt</button>`:''}<button class="btn ghost small" type="button" data-ck="next">Nächste Aufgabe</button></div>${solH}`})}
 /* Vereinfacht? Grob: nicht mehr Klammern und nicht länger als die ausgerechnete Lösung */
-function isSimple(P,sol){if(!sol.R)return true;let me;try{me=rat(P.n)}catch{return true}
+function isSimple(P,sol,T){if(!sol.R)return true;let me;try{me=rat(P.n)}catch{return true}
   /* Klammern um Summen übrig oder mehr Glieder als nötig → noch nicht fertig */
   const sums=n=>{let k=0;n.traverse((x,path,par)=>{if(x.isOperatorNode&&(x.fn==='add'||x.fn==='subtract')&&par&&par.isParenthesisNode)k++});return k};
   const cnt=n=>{n=strip(n);if(n.isOperatorNode&&(n.fn==='add'||n.fn==='subtract'))return cnt(n.args[0])+cnt(n.args[1]);return 1};
@@ -6406,7 +6448,8 @@ function isSimple(P,sol){if(!sol.R)return true;let me;try{me=rat(P.n)}catch{retu
   if(frac){try{const N=rat(top.args[0]),D=rat(top.args[1]);if(pConst(N.d)===1&&pConst(D.d)===1){const all=[...N.n.values(),...D.n.values()];
     if(all.every(t=>Number.isInteger(t.c))&&all.reduce((a,t)=>gcd(a,t.c),0)>1)return false;
     if(Object.keys(all[0].v).some(x=>all.every(t=>t.v[x])))return false;
-    if(sol.R&&pConst(sol.R.d)===1)return false}}catch{}}
+    if(sol.R&&pConst(sol.R.d)===1)return false;
+    const cs=cands(P.n,...(T?[T.n]:[]));if(cs.some(f=>pDiv(N.n,f)&&pDiv(D.n,f)))return false}}catch{}}
   return true}
 /* Tipp bei falschem Resultat: Vorzeichen, Faktor, Differenz */
 function hintFor(T,P){const M=K.M;const neg={c:M.parse(`-(${P.src})`).compile(),vars:P.vars};
