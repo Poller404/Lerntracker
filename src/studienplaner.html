@@ -5963,3 +5963,386 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act=
   openScan({moduleId:b.dataset.mod})});
 })();
 </script>
+<!-- Kontrollmodus im PDF-Editor: Aufgabe auf der Seite markieren, eigenes Resultat eingeben (auf dem iPad mit dem Pencil direkt ins Feld schreiben), math.js prüft, ob beides gleich ist. Eigener Block, damit der PDF-Editor-Code unberührt bleibt. -->
+<style>
+.ck-launch svg{width:18px;height:18px}.ck-launch[aria-pressed="true"]{color:var(--accent);background:var(--accent-soft)}
+.pd-ed.ck-on .pd-view{cursor:crosshair}
+.ck-box{fill:color-mix(in srgb,var(--accent) 12%,transparent);stroke:var(--accent);stroke-width:1.5;stroke-dasharray:5 4}
+.ck-box.ok{fill:color-mix(in srgb,var(--good) 12%,transparent);stroke:var(--good);stroke-dasharray:none}
+.ck-box.warn{fill:color-mix(in srgb,var(--warn) 12%,transparent);stroke:var(--warn);stroke-dasharray:none}
+.ck-box.bad{fill:color-mix(in srgb,var(--bad) 10%,transparent);stroke:var(--bad);stroke-dasharray:none}
+#ckP{position:fixed;z-index:80;right:14px;top:calc(env(safe-area-inset-top,0px) + 124px);width:min(360px,calc(100vw - 28px));max-height:calc(100vh - 150px);overflow:auto;
+  background:color-mix(in srgb,var(--surface) 94%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);
+  border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 40px -18px rgb(0 0 0 / .55);padding:12px 14px 14px;color:var(--fg);font-family:var(--f-body)}
+#ckP[hidden]{display:none}
+#ckP .ck-h{display:flex;align-items:center;gap:8px;margin-bottom:6px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+#ckP .ck-h b{font:700 1rem/1.2 var(--f-display,var(--f-body));flex:1}
+#ckP .ck-x{display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:999px;background:transparent;color:var(--muted);cursor:pointer}
+#ckP .ck-x:hover{background:var(--sunken)}
+#ckP .ck-x svg{width:16px;height:16px}
+#ckP .ck-hint{font-size:.8rem;color:var(--muted);line-height:1.4;margin:0 0 10px}
+#ckP label{display:block;font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:10px 0 4px}
+#ckP input{width:100%;box-sizing:border-box;font:500 17px/1.3 var(--f-body);padding:10px 12px;border-radius:11px;border:1px solid var(--line);background:var(--bg);color:var(--fg);outline:none}
+#ckP input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+#ckP input.big{min-height:54px;font-size:19px}
+#ckP .ck-as{font-size:.82rem;color:var(--muted);margin-top:5px;min-height:1.1em;overflow-wrap:anywhere}
+#ckP .ck-as.err{color:var(--bad)}
+#ckP .ck-row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+#ckP .ck-row .btn{flex:1}
+#ckP .ck-v{margin-top:12px;border-radius:12px;padding:10px 12px;font-size:.88rem;line-height:1.45}
+#ckP .ck-v[hidden]{display:none}
+#ckP .ck-v.ok{background:var(--good-soft);color:var(--fg);border:1px solid color-mix(in srgb,var(--good) 45%,transparent)}
+#ckP .ck-v.bad{background:var(--bad-soft);color:var(--fg);border:1px solid color-mix(in srgb,var(--bad) 45%,transparent)}
+#ckP .ck-v.warn{background:var(--warn-soft);color:var(--fg);border:1px solid color-mix(in srgb,var(--warn) 45%,transparent)}
+#ckP .ck-v.warn .t{color:var(--warn)}
+#ckP .ck-v.info{background:var(--sunken);border:1px solid var(--line)}
+#ckP .ck-v .t{display:flex;align-items:center;gap:8px;font-weight:700;font-size:1rem;margin-bottom:2px}
+#ckP .ck-v.ok .t{color:var(--good)}#ckP .ck-v.bad .t{color:var(--bad)}
+#ckP .ck-v .t svg{width:20px;height:20px;flex:none}
+#ckP .ck-v p{margin:4px 0 0}
+#ckP .ck-steps{margin:6px 0 0;padding:0;list-style:none}
+#ckP .ck-steps li{display:flex;gap:8px;align-items:baseline;padding:2px 0}
+#ckP .ck-steps li i{font-style:normal;font-weight:700;width:1.1em;flex:none}
+#ckP .ck-steps li.ok i{color:var(--good)}#ckP .ck-steps li.bad i{color:var(--bad)}
+#ckP .ck-sol{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+#ckP .ck-sol[hidden]{display:none}
+#ckP .m{font-family:var(--f-body);font-size:1rem;font-weight:500}
+#ckP .m sup{font-size:.7em}
+#ckP .fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 2px}
+#ckP .fr>span:first-child{border-bottom:1.5px solid currentColor;padding:0 3px 1px}
+#ckP .fr>span:last-child{padding:1px 3px 0}
+#ckP .ck-links{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+@media (max-width:600px){#ckP{left:8px;right:8px;width:auto;top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);max-height:62vh}}
+</style>
+<script>
+(()=>{
+'use strict';
+const MATHJS='https://cdn.jsdelivr.net/npm/mathjs@15.2.0/lib/browser/math.js';
+const MATHJS_SRI='sha384-LpGn2lk7TOLDOAQyf9Cu2w4SbGlD90sKeqiB5fOIRGdb46dR4SDki4prCSrx5OUl';
+const q=s=>document.querySelector(s);
+const H=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const say=m=>{try{toast(m)}catch{}};
+const coarse=()=>matchMedia('(pointer:coarse)').matches;
+const svg=(p,w)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w||2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const I_CK='<rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><path d="M8 12.5l2.7 2.7L16.5 9"/>',I_X='<path d="M6 6l12 12M18 6L6 18"/>',I_BAD='<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/>',I_OK='<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16.5 9"/>';
+const K={on:false,sel:null,M:null,last:null};
+const hasPD=()=>typeof PD!=='undefined'&&PD&&PD.doc;
+const edOpen=()=>{const e=q('#pdEd');return !!(e&&!e.hidden&&e.getClientRects().length&&hasPD())};
+
+/* ---------- math.js (derselbe wie im Rechner) ---------- */
+let loadP=null;
+function loadMath(){if(K.M)return Promise.resolve(K.M);if(loadP)return loadP;
+  loadP=new Promise((res,rej)=>{const go=()=>{try{K.M=window.math.create(window.math.all,{number:'number'});res(K.M)}catch(e){rej(e)}};
+    if(window.math&&window.math.create)return go();
+    const old=document.querySelector(`script[src="${MATHJS}"]`);
+    const sc=document.createElement('script');sc.src=MATHJS;sc.integrity=MATHJS_SRI;sc.crossOrigin='anonymous';
+    sc.onload=()=>window.math?go():rej(new Error('math.js'));sc.onerror=()=>{loadP=null;sc.remove();rej(new Error('offline'))};
+    if(old){const t=setInterval(()=>{if(window.math&&window.math.create){clearInterval(t);go()}},120);setTimeout(()=>{clearInterval(t);if(!K.M)document.head.appendChild(sc)},4000)}
+    else document.head.appendChild(sc)});
+  return loadP}
+
+/* ---------- Schreibweise der Arbeitsblätter → math.js ---------- */
+const FN=new Set(['sqrt','sin','cos','tan','ln','log','abs','exp','wurzel']);
+const SUP={'⁰':'0','¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9','⁻':'-'};
+/* Buchstaben mit Sonderbedeutung in math.js (i = imaginär, e = Euler) werden umbenannt */
+const VMAP={i:'v_i',e:'v_e',E:'v_E'};const VBACK={v_i:'i',v_e:'e',v_E:'E'};
+function norm(s){return String(s||'')
+  .replace(/[–—−‐‑﹣－]/g,'-').replace(/[·×∙⋅•✕]/g,'*').replace(/[÷:]/g,'/')
+  .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+/g,m=>'^'+(m.length>1?'(':'')+[...m].map(c=>SUP[c]).join('')+(m.length>1?')':''))
+  .replace(/(\d),(?=\d)/g,'$1.').replace(/[[{]/g,'(').replace(/[\]}]/g,')').replace(/π/g,'pi')
+  .replace(/√\s*\(/g,'sqrt(').replace(/√\s*([a-zA-Z]|\d+(?:\.\d+)?)/g,'sqrt($1)')
+  .replace(/[   ]/g,' ').trim()}
+/* Tokens: Zahlen, einzelne Variablen (ab = a·b), Funktionen, Klammern, Operatoren; fehlende Malpunkte werden ergänzt */
+function toMath(src){const s=norm(src);const out=[];let i=0;const T=(k,v)=>out.push({k,v});
+  while(i<s.length){const c=s[i];
+    if(c===' '){i++;continue}
+    if(/[0-9.]/.test(c)){let j=i;while(j<s.length&&/[0-9.]/.test(s[j]))j++;const n=s.slice(i,j);if(!/^\d*\.?\d+$|^\d+\.$/.test(n))throw new Error(`«${n}» ist keine Zahl`);T('num',n);i=j;continue}
+    if(/[a-zA-ZäöüÄÖÜ_]/.test(c)){let j=i;while(j<s.length&&/[a-zA-ZäöüÄÖÜ_]/.test(s[j]))j++;const w=s.slice(i,j);
+      if(w==='pi'){T('var','pi');i=j;continue}
+      const nx=s.slice(j).trimStart()[0];
+      if(FN.has(w.toLowerCase())&&nx==='('){T('fn',w.toLowerCase()==='wurzel'?'sqrt':w.toLowerCase()==='ln'?'log':w.toLowerCase()==='log'?'log10':w.toLowerCase());i=j;continue}
+      for(let k=0;k<w.length;k++){const ch=w[k];if(/[äöüÄÖÜ_]/.test(ch))throw new Error(`«${ch}» verstehe ich nicht`);T('var',VMAP[ch]||ch);
+        /* x2 direkt nach einem Buchstaben = x² (so schreibt man es von Hand, Scribble macht daraus oft «x2») */
+        if(k===w.length-1&&/[0-9]/.test(s[j]||'')){let m=j;while(m<s.length&&/[0-9]/.test(s[m]))m++;T('op','^');T('num',s.slice(j,m));j=m}}
+      i=j;continue}
+    if('+-*/^()'.includes(c)){T(c==='('||c===')'?c:'op',c);i++;continue}
+    if(c==='='){T('eq','=');i++;continue}
+    throw new Error(`Zeichen «${c}» verstehe ich nicht`)}
+  /* fehlende Malpunkte als eigenes Token «imp» */
+  const tk=[];let prev=null;
+  for(const t of out){const valEnd=prev&&(prev.k==='num'||prev.k==='var'||prev.k===')');const valStart=t.k==='num'||t.k==='var'||t.k==='fn'||t.k==='(';
+    if(valEnd&&valStart&&!(prev.k==='num'&&t.k==='num'))tk.push({k:'imp',v:'*'});else if(prev&&prev.k==='num'&&t.k==='num')tk.push({k:'sp',v:' '});
+    tk.push(t);prev=t}
+  /* «÷ 4k» heisst ÷ (4k): ein Produkt ohne Malpunkt nach / wird geklammert */
+  const atom=j=>{if(j>=tk.length)return j;const t=tk[j];if(t.k==='op'&&(t.v==='-'||t.v==='+'))return atom(j+1);
+    if(t.k==='fn')j++;if(tk[j]&&tk[j].k==='('){let d=0;for(;j<tk.length;j++){if(tk[j].k==='(')d++;else if(tk[j].k===')'&&--d===0)return j+1}return j}
+    return tk[j]&&(tk[j].k==='num'||tk[j].k==='var')?j+1:j};
+  const factor=j=>{let e=atom(j);while(tk[e]&&tk[e].k==='op'&&tk[e].v==='^')e=atom(e+1);return e};
+  const wrap=new Map();
+  tk.forEach((t,i)=>{if(t.k!=='op'||t.v!=='/')return;let e=factor(i+1),n=0;while(tk[e]&&tk[e].k==='imp'){e=factor(e+1);n++}if(n){wrap.set(i+1,(wrap.get(i+1)||'')+'(');wrap.set(-e,(wrap.get(-e)||'')+')')}});
+  let r='';tk.forEach((t,i)=>{if(wrap.has(-i))r+=wrap.get(-i);if(wrap.has(i))r+=wrap.get(i);r+=t.v});if(wrap.has(-tk.length))r+=wrap.get(-tk.length);
+  return r}
+function parse(src){const M=K.M;const s=toMath(src);if(!s)throw new Error('leer');let n;try{n=M.parse(s)}catch(e){throw new Error(/Unexpected end/.test(e.message)?'Ausdruck ist unvollständig':/Parenthesis/i.test(e.message)?'Klammern stimmen nicht':'Ausdruck nicht lesbar')}
+  const vars=new Set();n.traverse((x,path,par)=>{if(x.isSymbolNode&&!(par&&par.isFunctionNode&&path==='fn')&&x.name!=='pi')vars.add(x.name)});return {n,c:n.compile(),vars,src:s}}
+/* Aufgabe vorbereiten: Nummer «7)» weg, Kette «a = b = c» in Teile, «A = …» vorne weg */
+function splitEq(s){return norm(s).replace(/^\s*(\d{1,3}|[a-z])\s*(\)|\.(?=\s))\s*/,'').replace(/[=/\s]+$/,'').split('=').map(x=>x.trim()).filter(Boolean)}
+
+/* ---------- Vergleichen: zufällige Werte einsetzen ---------- */
+function num(v){if(typeof v==='number')return {re:v,im:0};if(v&&typeof v.re==='number')return {re:v.re,im:v.im};if(v&&typeof v.valueOf()==='number')return {re:+v,im:0};return null}
+const close=(a,b)=>{const s=Math.max(1,Math.abs(a.re),Math.abs(b.re),Math.abs(a.im),Math.abs(b.im));return Math.abs(a.re-b.re)<=1e-8*s&&Math.abs(a.im-b.im)<=1e-8*s};
+function rnd(){const v=(.35+Math.random()*3.4)*(Math.random()<.35?-1:1);return Math.round(v*1000)/1000}
+function same(A,B){const vars=[...new Set([...A.vars,...B.vars])];let ok=0,bad=0;
+  for(let k=0;k<24&&ok+bad<12;k++){const sc={};for(const v of vars)sc[v]=rnd();let a,b;try{a=num(A.c.evaluate(sc));b=num(B.c.evaluate(sc))}catch{continue}
+    if(!a||!b||!isFinite(a.re)||!isFinite(b.re)||!isFinite(a.im)||!isFinite(b.im)||Math.abs(a.re)>1e12)continue;if(close(a,b))ok++;else bad++}
+  if(bad)return false;return ok>=3?true:null}
+
+/* ---------- Lösung ausrechnen und schön anzeigen ---------- */
+/* Eigene Normalform: ausmultipliziertes Polynom bzw. ein einziger Bruch, gekürzt, Glieder in der Reihenfolge des Ausrechnens */
+const cl=c=>{const r=+c.toPrecision(12);return Math.abs(r)<1e-12?0:r};
+const mk=v=>Object.keys(v).sort().map(k=>v[k]===1?k:k+'^'+v[k]).join('*');
+function pAdd(A,B,sg=1){const R=new Map();for(const [k,t] of A)R.set(k,{c:t.c,v:t.v});for(const [k,t] of B){const o=R.get(k);if(o)o.c=cl(o.c+sg*t.c);else R.set(k,{c:cl(sg*t.c),v:t.v})}for(const [k,t] of R)if(!t.c)R.delete(k);return R}
+function pMul(A,B){let R=new Map();for(const a of A.values())for(const b of B.values()){const v={...a.v};for(const x in b.v)v[x]=(v[x]||0)+b.v[x];const k=mk(v);const o=R.get(k);if(o)o.c=cl(o.c+a.c*b.c);else R.set(k,{c:cl(a.c*b.c),v})}
+  for(const [k,t] of R)if(!t.c)R.delete(k);if(R.size>400)throw new Error('zu gross');return R}
+const pC=c=>c?new Map([['',{c:cl(c),v:{}}]]):new Map();
+const pV=x=>new Map([[x,{c:1,v:{[x]:1}}]]);
+const pConst=A=>A.size===0?0:A.size===1&&A.has('')?A.get('').c:null;
+const pEq=(A,B)=>A.size===B.size&&[...A].every(([k,t])=>B.has(k)&&Math.abs(B.get(k).c-t.c)<=1e-9*Math.max(1,Math.abs(t.c)));
+function rat(n){n=strip(n);
+  if(n.isConstantNode&&typeof n.value==='number')return {n:pC(n.value),d:pC(1)};
+  if(n.isSymbolNode&&n.name!=='pi')return {n:pV(n.name),d:pC(1)};
+  if(n.isOperatorNode){const a=n.args.map(rat);const [A,B]=a;
+    switch(n.fn){case'unaryMinus':return {n:pAdd(new Map(),A.n,-1),d:A.d};case'unaryPlus':return A;
+      case'add':return pEq(A.d,B.d)?{n:pAdd(A.n,B.n),d:A.d}:{n:pAdd(pMul(A.n,B.d),pMul(B.n,A.d)),d:pMul(A.d,B.d)};
+      case'subtract':return pEq(A.d,B.d)?{n:pAdd(A.n,B.n,-1),d:A.d}:{n:pAdd(pMul(A.n,B.d),pMul(B.n,A.d),-1),d:pMul(A.d,B.d)};
+      case'multiply':return red({n:pMul(A.n,B.n),d:pMul(A.d,B.d)});
+      case'divide':if(!B.n.size)throw new Error('durch 0');return red({n:pMul(A.n,B.d),d:pMul(A.d,B.n)});
+      case'pow':{const e=pConst(B.n),ed=pConst(B.d);if(e==null||ed==null)throw new Error('pow');const k=e/ed;if(!Number.isInteger(k)||Math.abs(k)>12)throw new Error('pow');
+        let N=pC(1),D=pC(1);for(let i=0;i<Math.abs(k);i++){N=pMul(N,A.n);D=pMul(D,A.d)}return k<0?{n:D,d:N}:{n:N,d:D}}}}
+  throw new Error('nicht polynomial')}
+const gcd=(a,b)=>{a=Math.abs(a);b=Math.abs(b);while(b){[a,b]=[b,a%b]}return a};
+function red(R){let {n,d}=R;const dc=pConst(d);
+  if(dc!=null){if(!dc)throw new Error('durch 0');return {n:pMul(n,pC(1/dc)),d:pC(1)}}
+  /* gemeinsame Variablen-Potenzen kürzen */
+  const all=[...n.values(),...d.values()];const g={};const vs=new Set(all.flatMap(t=>Object.keys(t.v)));
+  for(const x of vs)g[x]=Math.min(...all.map(t=>t.v[x]||0));
+  /* gemeinsame ganze Zahl kürzen */
+  let gc=all.every(t=>Number.isInteger(t.c))?all.reduce((a,t)=>gcd(a,t.c),0):1;if(!gc)gc=1;
+  const div=P=>{const R=new Map();for(const t of P.values()){const v={};for(const x in t.v){const e=t.v[x]-(g[x]||0);if(e)v[x]=e}R.set(mk(v),{c:cl(t.c/gc),v})}return R};
+  n=div(n);d=div(d);
+  /* Zähler = Vielfaches des Nenners → Zahl */
+  const dt=[...d.values()],nt=[...n.values()];
+  if(dt.length&&nt.length===dt.length){const f=nt[0].c/(d.get(nt[0]&&mk(nt[0].v))||{c:NaN}).c;if(isFinite(f)&&pEq(n,pMul(d,pC(f))))return {n:pC(f),d:pC(1)}}
+  if(dt.length&&dt[0].c<0){n=pAdd(new Map(),n,-1);d=pAdd(new Map(),d,-1)}
+  if(pConst(d)!=null)return red({n,d});
+  return {n,d}}
+function solution(P){try{const R=red(rat(P.n));return {R}}catch{try{return {node:K.M.simplify(P.n)}}catch{return {node:P.n}}}}
+const vn=x=>VBACK[x]||x;
+function fmtNum(c){return String(cl(c))}
+function polyTxt(P,html){const t=[...P.values()];if(!t.length)return '0';
+  return t.map((m,i)=>{const vars=Object.keys(m.v).sort((a,b)=>vn(a).localeCompare(vn(b)));const mono=vars.map(x=>vn(x)+(m.v[x]===1?'':html?`<sup>${m.v[x]}</sup>`:'^'+m.v[x])).join('');
+    const a=Math.abs(m.c);const body=(a===1&&mono?'':fmtNum(a))+mono;const sg=m.c<0?(i?' − ':'−'):(i?' + ':'');return sg+body}).join('')}
+function solTxt(S,html){if(S.R){const {n,d}=S.R;const N=polyTxt(n,html);if(pConst(d)===1)return N;const D=polyTxt(d,html);
+    if(html)return `<span class="fr"><span>${N}</span><span>${D}</span></span>`;return (n.size>1?`(${N})`:N)+' / '+(d.size>1?`(${D})`:D)}
+  return html?pretty(S.node):plain(S.node)}
+const nTerms=S=>S.R?S.R.n.size+(pConst(S.R.d)===1?0:S.R.d.size):99;
+function plain(n,keep){let s=n.toString({parenthesis:keep?'keep':'auto'});
+  s=s.replace(/\bv_[ieE]\b/g,m=>VBACK[m]).replace(/\s*\^\s*/g,'^');
+  s=s.replace(/(\d|[a-zA-Z)])\s*\*\s*(?=[a-zA-Z(])/g,'$1').replace(/\s*\*\s*/g,' · ');
+  s=s.replace(/ - /g,' − ').replace(/(^|[(\s])-\s*/g,'$1−');
+  return s}
+const supH=s=>H(s).replace(/\^\(([^()]*)\)/g,'<sup>$1</sup>').replace(/\^(−?[\w.]+)/g,'<sup>$1</sup>');
+function strip(n){while(n&&n.isParenthesisNode)n=n.content;return n}
+function pretty(n,keep){n=strip(n);
+  if(n.isOperatorNode&&n.fn==='unaryMinus'){const a=strip(n.args[0]);if(a.isOperatorNode&&a.op==='/')return '−'+pretty(a,keep)}
+  if(n.isOperatorNode&&n.op==='/'&&n.args.length===2)return `<span class="fr"><span>${supH(plain(strip(n.args[0]),keep))}</span><span>${supH(plain(strip(n.args[1]),keep))}</span></span>`;
+  /* Summe von Brüchen: jeden Bruch einzeln darstellen */
+  if(n.isOperatorNode&&(n.fn==='add'||n.fn==='subtract')&&hasFrac(n)&&!(n.args[1].isOperatorNode&&['add','subtract'].includes(n.args[1].fn)))return pretty(n.args[0],keep)+(n.fn==='add'?' + ':' − ')+pretty(n.args[1],keep);
+  return supH(plain(n,keep))}
+const hasFrac=n=>{let f=false;n.traverse(x=>{if(x.isOperatorNode&&x.op==='/')f=true});return f};
+
+/* ---------- PDF-Text unter der Markierung lesen (inkl. hochgestellt und Brüche) ---------- */
+const med=a=>{const b=[...a].sort((x,y)=>x-y);return b.length?b[b.length>>1]:0};
+function readItems(items){items=items.filter(t=>t.flat&&t.s.trim());if(!items.length)return '';
+  const hh=t=>t.y1-t.y0,cy=t=>(t.y0+t.y1)/2;const h=Math.max(...items.map(hh));
+  const big=items.filter(t=>hh(t)>=h*.78),small=items.filter(t=>hh(t)<h*.78);
+  /* Kleine Schrift, höher als das Zeichen links davon = Exponent */
+  const sups=new Map();
+  for(const t of small){const base=big.filter(b=>b.x1<=t.x0+2&&t.x0-b.x1<h*.6&&t.y1>b.y0&&t.y0<b.y1).sort((a,b)=>b.x1-a.x1)[0];
+    if(base&&cy(t)<cy(base)-h*.08){const l=sups.get(base)||[];l.push(t);sups.set(base,l)}else big.push(t)}
+  const txt=t=>{let s=t.s;const l=(sups.get(t)||[]).sort((a,b)=>a.x0-b.x0);return s+l.map(u=>'^('+u.s.trim()+')').join('')};
+  /* Text eines Items mit seinen Exponenten an der richtigen Stelle: Exponent hängt am Ende des Items */
+  const Y0=Math.min(...big.map(t=>t.y0)),Y1=Math.max(...big.map(t=>t.y1));
+  const join=a=>a.sort((x,y)=>x.x0-y.x0).map(txt).join(' ').replace(/\s+/g,' ').trim();
+  if(Y1-Y0<h*1.45)return join(big);
+  /* Mehrere Zeilen: oben Zähler, unten Nenner, in der Mitte Operatoren und Nummer */
+  const mid=(Y0+Y1)/2;const top=[],bot=[],inl=[];
+  for(const t of big){const c=cy(t);if(Math.abs(c-mid)<h*.35)inl.push(t);else(c<mid?top:bot).push(t)}
+  if(!top.length||!bot.length)return join(big);
+  const groups=[];
+  const ov=(a,b)=>Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0)>-h*.2;
+  for(const t of [...top,...bot]){const g0=groups.filter(g=>[...g.top,...g.bot].some(u=>ov(u,t)));let g;
+    if(!g0.length){g={top:[],bot:[]};groups.push(g)}else{g=g0[0];for(const o of g0.slice(1)){g.top.push(...o.top);g.bot.push(...o.bot);groups.splice(groups.indexOf(o),1)}}
+    (top.includes(t)?g.top:g.bot).push(t)}
+  const parts=inl.map(t=>({x:t.x0,s:txt(t)}));
+  for(const g of groups){const x=Math.min(...[...g.top,...g.bot].map(t=>t.x0));
+    if(g.top.length&&g.bot.length)parts.push({x,s:`(${join(g.top)})/(${join(g.bot)})`});else parts.push({x,s:join([...g.top,...g.bot])})}
+  return parts.sort((a,b)=>a.x-b.x).map(p=>p.s).join(' ').replace(/\s+/g,' ').trim()}
+/* Antippen: alle Textstücke, die mit der Zeile unter dem Finger zusammenhängen (Brüche über mehrere Zeilen) */
+function lineAt(items,x,y){items=items.filter(t=>t.flat&&t.s.trim());const hit=items.filter(t=>y>=t.y0-3&&y<=t.y1+3);if(!hit.length)return null;
+  let y0=Math.min(...hit.map(t=>t.y0)),y1=Math.max(...hit.map(t=>t.y1));let grew=true;
+  while(grew){grew=false;for(const t of items){const g=(t.y1-t.y0)*.12;if(t.y1>y0-g&&t.y0<y1+g&&(t.y0<y0||t.y1>y1)){y0=Math.min(y0,t.y0);y1=Math.max(y1,t.y1);grew=true}}}
+  const row=items.filter(t=>t.y1>y0&&t.y0<y1);
+  /* Nur die zusammenhängende Gruppe um den Tipp (z. B. nicht eine zweite Spalte weit rechts) */
+  row.sort((a,b)=>a.x0-b.x0);const hh=Math.max(...row.map(t=>t.y1-t.y0));const segs=[[row[0]]];
+  for(const t of row.slice(1)){const s=segs[segs.length-1];if(t.x0-Math.max(...s.map(u=>u.x1))>hh*4)segs.push([t]);else s.push(t)}
+  const seg=segs.find(s=>x>=s[0].x0-hh*2&&x<=Math.max(...s.map(u=>u.x1))+hh*8)||segs[0];
+  return {items:seg,box:{x0:Math.min(...seg.map(t=>t.x0)),y0:Math.min(...seg.map(t=>t.y0)),x1:Math.max(...seg.map(t=>t.x1)),y1:Math.max(...seg.map(t=>t.y1))}}}
+
+/* ---------- Markierung auf der Seite ---------- */
+function drawBox(cls){document.querySelectorAll('.ck-box').forEach(x=>x.remove());const s=K.sel;if(!s||!hasPD())return;const p=pdPage(s.pid);if(!p||!p.el)return;
+  const g=p.el.querySelector('.g-ui');if(!g)return;const b=s.box,pad=4;
+  g.insertAdjacentHTML('beforeend',`<rect class="ck-box${cls?' '+cls:''}" x="${b.x0-pad}" y="${b.y0-pad}" width="${b.x1-b.x0+pad*2}" height="${b.y1-b.y0+pad*2}" rx="5" vector-effect="non-scaling-stroke"/>`)}
+async function pick(p,box,tap){const items=p.n&&PD.pdf?await pdTextItems(p.n):[];let use,bx=box;
+  if(tap){const l=lineAt(items,tap.x,tap.y);if(!l){K.sel={pid:p.id,box:{x0:tap.x-30,y0:tap.y-10,x1:tap.x+30,y1:tap.y+10}};drawBox();setTask('',true);return}use=l.items;bx=l.box}
+  else use=items.filter(t=>{const cx=(t.x0+t.x1)/2,cy=(t.y0+t.y1)/2;return cx>=box.x0&&cx<=box.x1&&cy>=box.y0&&cy<=box.y1});
+  K.sel={pid:p.id,box:bx};drawBox();
+  /* Was rechts vom Gleichheitszeichen schon gedruckt steht, wird zum Resultat-Vorschlag nicht übernommen */
+  let s=readItems(use);setTask(s,!s)}
+function setTask(s,noText){const ti=q('#ckTask'),ri=q('#ckRes');if(!ti)return;
+  const parts=s?splitEq(s):[];ti.value=parts.length>1&&/^[A-Za-z]$/.test(parts[0])?parts.slice(1,2).join(''):(parts[0]||'');
+  ri.value='';verdict(null);
+  if(noText)say(PD.pdf?'Hier steht kein lesbarer Text. Tippe die Aufgabe ins Feld.':'Kein PDF-Text vorhanden. Tippe die Aufgabe ins Feld.');
+  preview('ckTask');preview('ckRes');
+  if(!coarse())(ti.value?ri:ti).focus()}
+
+/* ---------- Panel ---------- */
+function panel(){let el=q('#ckP');if(el)return el;el=document.createElement('section');el.id='ckP';el.hidden=true;el.setAttribute('aria-label','Kontrollmodus');
+  el.innerHTML=`<div class="ck-h">${svg(I_CK,1.9).replace('<svg','<svg style="width:20px;height:20px;color:var(--accent)"')}<b>Resultat prüfen</b><button class="ck-x" data-ck="close" title="Kontrollmodus beenden (⌥K)" aria-label="Schliessen">${svg(I_X)}</button></div>
+  <p class="ck-hint" id="ckHint"></p>
+  <form id="ckF" autocomplete="off" novalidate>
+    <label for="ckTask">Aufgabe</label><input id="ckTask" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Aufgabe markieren oder eintippen"><div class="ck-as" id="ckTaskAs"></div>
+    <label for="ckRes">Dein Resultat</label><input id="ckRes" class="big" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Hier hineinschreiben"><div class="ck-as" id="ckResAs"></div>
+    <div class="ck-row"><button class="btn" type="submit">Prüfen</button></div>
+  </form>
+  <div class="ck-v" id="ckV" hidden></div>`;
+  document.body.appendChild(el);
+  /* Panel an der Kopfzeile verschieben (Position bleibt gespeichert), damit es nicht über der eigenen Rechnung liegt */
+  const pos=(()=>{try{return JSON.parse(localStorage.getItem('sp_ckPos')||'null')}catch{return null}})();
+  const place=(x,y)=>{if(matchMedia('(max-width:600px)').matches)return;const r=el.getBoundingClientRect();x=Math.max(4,Math.min(innerWidth-r.width-4,x));y=Math.max(4,Math.min(innerHeight-60,y));el.style.left=x+'px';el.style.top=y+'px';el.style.right='auto';return [x,y]};
+  if(pos)requestAnimationFrame(()=>place(pos[0],pos[1]));
+  const hd=el.querySelector('.ck-h');let dr=null;
+  hd.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;const r=el.getBoundingClientRect();dr={dx:e.clientX-r.left,dy:e.clientY-r.top,id:e.pointerId};hd.setPointerCapture(e.pointerId);e.preventDefault()});
+  hd.addEventListener('pointermove',e=>{if(dr&&dr.id===e.pointerId)dr.p=place(e.clientX-dr.dx,e.clientY-dr.dy)});
+  const end=e=>{if(dr&&dr.id===e.pointerId){if(dr.p)try{localStorage.setItem('sp_ckPos',JSON.stringify(dr.p))}catch{}dr=null}};hd.addEventListener('pointerup',end);hd.addEventListener('pointercancel',end);
+  q('#ckF').addEventListener('submit',e=>{e.preventDefault();check()});
+  el.addEventListener('input',e=>{if(e.target.id==='ckTask'||e.target.id==='ckRes'){preview(e.target.id);if(K.last)verdict(null)}});
+  el.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(e.target.tagName==='INPUT')e.target.blur();else setOn(false)}if(e.altKey&&e.code==='KeyK')e.preventDefault()});
+  el.addEventListener('click',e=>{const b=e.target.closest('[data-ck]');if(!b)return;const a=b.dataset.ck;
+    if(a==='close')setOn(false);else if(a==='sol'){const s=q('#ckSol');if(s){s.hidden=!s.hidden;b.textContent=s.hidden?'Lösung zeigen':'Lösung ausblenden'}}
+    else if(a==='mark')mark();else if(a==='next'){K.sel=null;drawBox();q('#ckTask').value='';q('#ckRes').value='';preview('ckTask');preview('ckRes');verdict(null)}});
+  return el}
+function hint(){const h=q('#ckHint');if(!h)return;
+  h.textContent=coarse()?'Rahmen mit dem Pencil um die Aufgabe ziehen oder mit dem Finger auf die Zeile tippen. Dein Resultat schreibst du mit dem Pencil direkt ins Feld, das iPad macht daraus Text.'
+    :'Rahmen um die Aufgabe ziehen oder auf die Zeile klicken, dann dein Resultat eintippen und Enter drücken.'}
+let pvT={};
+function preview(id){const inp=q('#'+id),out=q('#'+id+'As');if(!inp||!out)return;const v=inp.value.trim();out.classList.remove('err');
+  if(!v){out.textContent='';return}
+  if(!K.M){out.textContent='';loadMath().then(()=>preview(id)).catch(()=>{});return}
+  clearTimeout(pvT[id]);pvT[id]=setTimeout(()=>{try{const parts=id==='ckTask'?[v]:norm(v).split('=').filter(x=>x.trim());
+      out.innerHTML='So verstanden: <span class="m">'+parts.map(x=>pretty(parse(x).n,true)).join(' = ')+'</span>'}
+    catch(e){out.classList.add('err');out.textContent=e.message}},120)}
+function verdict(v){const el=q('#ckV');if(!el)return;K.last=v;if(!v){el.hidden=true;el.innerHTML='';drawBox();return}
+  el.hidden=false;el.className='ck-v '+v.cls;el.innerHTML=v.html;drawBox(v.cls==='info'?'':v.cls)}
+async function check(){const ts=q('#ckTask').value.trim(),rs=q('#ckRes').value.trim();
+  if(!ts){verdict({cls:'info',html:'<p>Zuerst die Aufgabe markieren (Rahmen ziehen oder Zeile antippen) oder eintippen.</p>'});return}
+  try{await loadMath()}catch{verdict({cls:'info',html:'<p>Die Rechen-Bibliothek konnte nicht geladen werden. Bist du offline?</p>'});return}
+  let T;const tparts=splitEq(ts);
+  /* Gleichung als Aufgabe (2x + 3 = 7): Resultat «x = 2» einsetzen */
+  if(tparts.length===2&&!/^[A-Za-z]$/.test(tparts[0]))return checkEq(tparts,rs);
+  try{T=parse(tparts.length>1&&/^[A-Za-z]$/.test(tparts[0])?tparts[1]:tparts[0])}catch(e){verdict({cls:'info',html:`<p>Die Aufgabe kann ich nicht lesen: ${H(e.message)}. Korrigiere sie im Feld oben.</p>`});return}
+  const sol=solution(T);const solH=`<div class="ck-sol" id="ckSol" hidden>Lösung: <span class="m">${solTxt(sol,true)}</span></div>`;
+  if(!rs){verdict({cls:'info',html:`<p>Schreib dein Resultat ins Feld «Dein Resultat».</p><div class="ck-links"><button class="btn ghost small" type="button" data-ck="sol">Lösung zeigen</button></div>${solH}`});return}
+  let steps;try{steps=norm(rs).split('=').map(x=>x.trim()).filter(Boolean).map(x=>({s:x,P:parse(x)}))}catch(e){verdict({cls:'info',html:`<p>Dein Resultat kann ich nicht lesen: ${H(e.message)}.</p>`});return}
+  for(const st of steps)st.ok=same(T,st.P);
+  const last=steps[steps.length-1];const ok=last.ok===true&&steps.every(s=>s.ok===true);
+  if(steps.some(s=>s.ok===null)){verdict({cls:'info',html:'<p>Das kann ich nicht sicher vergleichen (z. B. Division durch null). Prüfe die Schreibweise.</p>'});return}
+  let html,warn=false;
+  if(ok){const simp=isSimple(last.P,sol);
+    html=simp?`<div class="t">${svg(I_OK)}Richtig</div><p>Dein Resultat ist gleich wie die Aufgabe${steps.length>1?', alle Schritte stimmen':''}.</p>`
+      :`<div class="t">${svg(I_OK)}Stimmt, aber noch nicht fertig</div><p>Dein Ausdruck ist gleich wie die Aufgabe, lässt sich aber noch weiter ausrechnen oder zusammenfassen.</p>`;warn=!simp}
+  else{const bad=steps.findIndex(s=>!s.ok);
+    html=`<div class="t">${svg(I_BAD)}Stimmt nicht</div>`;
+    if(steps.length>1)html+=`<ul class="ck-steps">${steps.map((s,i)=>`<li class="${s.ok?'ok':'bad'}"><i>${s.ok?'✓':'✗'}</i><span class="m">${pretty(s.P.n,true)}</span></li>`).join('')}</ul><p>Der Fehler steckt im ${bad+1}. Schritt.</p>`;
+    html+=hintFor(T,steps[bad].P)}
+  html+=`<div class="ck-links"><button class="btn ghost small" type="button" data-ck="sol">Lösung zeigen</button>${K.sel?`<button class="btn ghost small" type="button" data-ck="mark">${ok?'✓':'✗'} aufs Blatt</button>`:''}<button class="btn ghost small" type="button" data-ck="next">Nächste Aufgabe</button></div>${solH}`;
+  verdict({cls:ok?(warn?'warn':'ok'):'bad',html,ok})}
+function checkEq(tp,rs){const M=K.M;let L,R;try{L=parse(tp[0]);R=parse(tp[1])}catch(e){verdict({cls:'info',html:`<p>Die Gleichung kann ich nicht lesen: ${H(e.message)}.</p>`});return}
+  const vars=[...new Set([...L.vars,...R.vars])];
+  const D=M.parse(`(${L.src})-(${R.src})`);let sol='';
+  if(vars.length===1){try{const n=M.rationalize(D,{},true);if(n.variables.length===1&&n.coefficients.length===2){const v=-n.coefficients[0]/n.coefficients[1];sol=`${VBACK[vars[0]]||vars[0]} = ${+v.toFixed(10)}`}}catch{}}
+  const solH=sol?`<div class="ck-sol" id="ckSol" hidden>Lösung: <span class="m">${H(sol)}</span></div>`:'';
+  const solB=sol?'<button class="btn ghost small" type="button" data-ck="sol">Lösung zeigen</button>':'';
+  if(!rs){verdict({cls:'info',html:`<p>Schreib deine Lösung ins Feld, z. B. «${H(VBACK[vars[0]]||vars[0]||'x')} = 2».</p><div class="ck-links">${solB}</div>${solH}`});return}
+  const sc={};const asg=norm(rs).split(/[;,]|\bund\b/).map(x=>x.trim()).filter(Boolean);
+  try{for(const a of asg){const m=a.split('=');const name=m.length===2?toMath(m[0]):vars.length===1?vars[0]:null;if(!name||!vars.includes(name))throw 0;sc[name]=M.evaluate(toMath(m.length===2?m[1]:m[0]))}}
+  catch{verdict({cls:'info',html:`<p>Schreib die Lösung so: «${H(VBACK[vars[0]]||vars[0]||'x')} = …».</p>`});return}
+  if(vars.some(v=>!(v in sc))){verdict({cls:'info',html:`<p>Es fehlen Werte für ${H(vars.filter(v=>!(v in sc)).map(v=>VBACK[v]||v).join(', '))}.</p>`});return}
+  let ok=false;try{const d=num(D.evaluate(sc));ok=!!d&&Math.hypot(d.re,d.im)<1e-8*Math.max(1,Math.abs(num(L.c.evaluate(sc)).re))}catch{}
+  verdict({cls:ok?'ok':'bad',ok,html:`<div class="t">${svg(ok?I_OK:I_BAD)}${ok?'Richtig':'Stimmt nicht'}</div><p>${ok?'Eingesetzt geht die Gleichung auf.':'Eingesetzt geht die Gleichung nicht auf.'}</p><div class="ck-links">${solB}${K.sel?`<button class="btn ghost small" type="button" data-ck="mark">${ok?'✓':'✗'} aufs Blatt</button>`:''}<button class="btn ghost small" type="button" data-ck="next">Nächste Aufgabe</button></div>${solH}`})}
+/* Vereinfacht? Grob: nicht mehr Klammern und nicht länger als die ausgerechnete Lösung */
+function isSimple(P,sol){if(!sol.R)return true;let me;try{me=rat(P.n)}catch{return true}
+  /* Klammern um Summen übrig oder mehr Glieder als nötig → noch nicht fertig */
+  const sums=n=>{let k=0;n.traverse((x,path,par)=>{if(x.isOperatorNode&&(x.fn==='add'||x.fn==='subtract')&&par&&par.isParenthesisNode)k++});return k};
+  const cnt=n=>{n=strip(n);if(n.isOperatorNode&&(n.fn==='add'||n.fn==='subtract'))return cnt(n.args[0])+cnt(n.args[1]);return 1};
+  const top=strip(P.n);const frac=top.isOperatorNode&&top.op==='/';
+  if(!frac&&sums(P.n))return false;if(!frac&&cnt(P.n)>sol.R.n.size)return false;return true}
+/* Tipp bei falschem Resultat: Vorzeichen, Faktor, Differenz */
+function hintFor(T,P){const M=K.M;const neg={c:M.parse(`-(${P.src})`).compile(),vars:P.vars};
+  if(same(T,neg)===true)return '<p>Fast: das Vorzeichen ist genau umgekehrt.</p>';
+  try{const d=red(rat(M.parse(`(${P.src})-(${T.src})`)));const s=solTxt({R:d},true);if(nTerms({R:d})<=6)return `<p>Unterschied zur richtigen Lösung (dein Resultat minus Lösung): <span class="m">${s}</span></p>`}catch{}
+  return '<p>Tipp: Rechne die Klammern nochmals Schritt für Schritt aus und achte auf die Vorzeichen.</p>'}
+
+/* ---------- ✓ / ✗ aufs Blatt (normale Tinte, rückgängig machbar) ---------- */
+function mark(){const s=K.sel,v=K.last;if(!s||!v||!hasPD())return;const p=pdPage(s.pid);if(!p)return;const b=s.box;
+  const sz=Math.max(9,Math.min(18,(b.y1-b.y0)*.7)),cx=Math.max(sz*.6,b.x0-sz*1.1),cy=(b.y0+b.y1)/2;const R2=v=>Math.round(v*100)/100;
+  const strokes=v.ok?[[cx-sz*.45,cy,cx-sz*.1,cy+sz*.38,cx+sz*.5,cy-sz*.45]]:[[cx-sz*.4,cy-sz*.4,cx+sz*.4,cy+sz*.4],[cx+sz*.4,cy-sz*.4,cx-sz*.4,cy+sz*.4]];
+  try{pdSnap([p.id]);const arr=PD.ink[p.id]||(PD.ink[p.id]=[]);
+    for(const pts of strokes)arr.push({id:wbUid(),type:'ink',c:v.ok?'#16a34a':'#dc2626',w:PD_PEN[3],sh:1,pts:pts.map(R2)});
+    pdRenderInk(p.id);pdChanged(p.id);drawBox(v.ok?'ok':'bad');say(v.ok?'Häkchen gesetzt.':'Kreuz gesetzt.')}catch{say('Konnte nicht aufs Blatt zeichnen.')}}
+
+/* ---------- Ein/Aus ---------- */
+function setOn(on){on=!!on&&edOpen();K.on=on;const ed=q('#pdEd');if(ed)ed.classList.toggle('ck-on',on);const el=panel();el.hidden=!on;
+  if(on){hint();loadMath().catch(()=>{});if(K.sel)drawBox(K.last&&K.last.cls!=='info'?K.last.cls:'')}else{document.querySelectorAll('.ck-box').forEach(x=>x.remove());K.drag=null}
+  document.querySelectorAll('[data-act="ck"]').forEach(b=>b.setAttribute('aria-pressed',on))}
+window.ckToggle=()=>setOn(!K.on);
+
+/* ---------- Eingaben auf der Seite abfangen, solange der Kontrollmodus an ist ---------- */
+function at(e){if(!hasPD()||typeof pdToLayout!=='function')return null;const L=pdToLayout(e.clientX,e.clientY);const p=pdPageAt(L.x,L.y);return p?{p,x:L.x-p.left,y:L.y-p.top}:null}
+const inView=e=>e.target&&e.target.closest&&e.target.closest('#pdView')&&!e.target.closest('.pd-selbar,#pdSelH,textarea');
+document.addEventListener('pointerdown',e=>{if(!K.on||!inView(e))return;
+  const finger=e.pointerType==='touch'&&!(typeof PD!=='undefined'&&PD.finger);
+  if(finger){K.tap={id:e.pointerId,x:e.clientX,y:e.clientY,t:Date.now(),n:(K.tap&&Date.now()-K.tap.t<400?2:1)};return}
+  if(e.button>0)return;const h=at(e);e.preventDefault();e.stopImmediatePropagation();if(!h)return;
+  K.drag={id:e.pointerId,p:h.p,x0:h.x,y0:h.y,x1:h.x,y1:h.y,sx:e.clientX,sy:e.clientY,moved:false};try{e.target.setPointerCapture(e.pointerId)}catch{}},true);
+document.addEventListener('pointermove',e=>{const d=K.drag;if(d&&d.id===e.pointerId){e.preventDefault();e.stopImmediatePropagation();
+    if(Math.hypot(e.clientX-d.sx,e.clientY-d.sy)>6)d.moved=true;if(!d.moved)return;const h=at(e);
+    if(h&&h.p===d.p){d.x1=h.x;d.y1=h.y}else{const r=pdToLayout(e.clientX,e.clientY);d.x1=Math.max(0,Math.min(d.p.w,r.x-d.p.left));d.y1=Math.max(0,Math.min(d.p.h,r.y-d.p.top))}
+    K.sel={pid:d.p.id,box:{x0:Math.min(d.x0,d.x1),y0:Math.min(d.y0,d.y1),x1:Math.max(d.x0,d.x1),y1:Math.max(d.y0,d.y1)}};drawBox();return}
+  if(K.tap&&K.tap.id===e.pointerId&&Math.hypot(e.clientX-K.tap.x,e.clientY-K.tap.y)>10)K.tap=null},true);
+const up=e=>{const d=K.drag;if(d&&d.id===e.pointerId){e.preventDefault();e.stopImmediatePropagation();K.drag=null;if(e.type==='pointercancel')return;
+    if(!d.moved)pick(d.p,null,{x:d.x0,y:d.y0});else{const b=K.sel&&K.sel.box;if(b&&b.x1-b.x0>4&&b.y1-b.y0>4)pick(d.p,b)}return}
+  const t=K.tap;if(t&&t.id===e.pointerId){K.tap=null;if(e.type==='pointerup'&&Date.now()-t.t<350&&t.n===1&&typeof PD!=='undefined'&&Object.keys(PD.ptrs||{}).length<=1){const h=at(e);if(h)setTimeout(()=>{if(!K.tap)pick(h.p,null,{x:h.x,y:h.y})},260)}}};
+document.addEventListener('pointerup',up,true);document.addEventListener('pointercancel',up,true);
+
+/* Knopf im PDF-Editor ergänzen; Panel schliessen, wenn der Editor zugeht; Rahmen nach Neuaufbau der Seiten wieder zeichnen */
+const BTN=`<button class="btn icon ghost small ck-launch" data-act="ck" title="Resultat prüfen (⌥K)" aria-label="Resultat prüfen" aria-pressed="false">${svg(I_CK,1.9)}</button>`;
+let mo=0;new MutationObserver(()=>{if(mo)return;mo=requestAnimationFrame(()=>{mo=0;
+  const top=q('#pdEd .pd-top');if(top&&!top.querySelector('.ck-launch')){const a=top.querySelector('.calc-launch')||top.querySelector('.pd-sp');if(a){a.insertAdjacentHTML('afterend',BTN);top.querySelector('.ck-launch').setAttribute('aria-pressed',K.on)}}
+  if(K.on&&!edOpen())setOn(false);
+  else if(K.on&&K.sel&&!document.querySelector('.ck-box'))drawBox(K.last&&K.last.cls!=='info'?K.last.cls:'')})}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act="ck"]');if(!b)return;e.preventDefault();setOn(!K.on)});
+addEventListener('keyup',e=>{if(!e.altKey||e.metaKey||e.ctrlKey||e.code!=='KeyK'||!edOpen())return;const t=e.target;if(t&&!t.closest?.('#ckP')&&(t.isContentEditable||['INPUT','TEXTAREA','SELECT'].includes(t.tagName)))return;setOn(!K.on)},true);
+/* Für Tests */
+window.__ck={toMath,readItems,lineAt,splitEq,loadMath,same:(a,b)=>same(parse(a),parse(b)),sol:a=>solTxt(solution(parse(a))),parse};
+})();
+</script>
