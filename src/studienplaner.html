@@ -2126,6 +2126,10 @@ function wbFree(p){let g=0;while(g++<40&&WB.items.some(i=>i.type!=='ink'&&Math.a
 function inkPath(p,straight){
   if(p.length<4)return `M${p[0]} ${p[1]}l.01 0`;
   let d=`M${p[0]} ${p[1]}`;
+  /* Kreise und Ellipsen (Formen mit vielen Punkten) als glatte Kurve statt als Vieleck mit sichtbaren Kanten */
+  if(straight&&p.length>=32){const n=p.length/2,cl=Math.hypot(p[0]-p[n*2-2],p[1]-p[n*2-1])<.5,m=(i,j)=>`${(p[i*2]+p[j*2])/2} ${(p[i*2+1]+p[j*2+1])/2}`;
+    if(!cl){for(let i=1;i<n-1;i++)d+=`Q${p[i*2]} ${p[i*2+1]} ${m(i,i+1)}`;return d+`L${p[n*2-2]} ${p[n*2-1]}`}
+    d=`M${m(0,1)}`;for(let i=1;i<n-1;i++)d+=`Q${p[i*2]} ${p[i*2+1]} ${m(i,i+1)}`;return d+`Q${p[0]} ${p[1]} ${m(0,1)}Z`}
   if(straight){for(let i=2;i<p.length;i+=2)d+=`L${p[i]} ${p[i+1]}`;return d}
   for(let i=2;i<p.length-2;i+=2){d+=`Q${p[i]} ${p[i+1]} ${(p[i]+p[i+2])/2} ${(p[i+1]+p[i+3])/2}`}
   return d+`L${p[p.length-2]} ${p[p.length-1]}`;
