@@ -3661,7 +3661,7 @@ function pdFitZ(){const r=pdVR();const narrow=r.width<700;const p=PD.pages[PD.cu
 /* Weiche Animation zu Zoom z mit dem Bildschirmpunkt (sx,sy) als Fixpunkt des Layoutpunkts (ax,ay); danach scharf neu rendern */
 function pdAnimTo(z,vx,vy,ms){pdStopMom();const b=pdBounds(z);vx=Math.min(b.x1,Math.max(b.x0,vx));vy=Math.min(b.y1,Math.max(b.y0,vy));
   const z0=PD.z,x0=PD.vx,y0=PD.vy;if(Math.abs(z-z0)<1e-4&&Math.abs(vx-x0)<.5&&Math.abs(vy-y0)<.5){PD.z=z;PD.vx=vx;PD.vy=vy;pdApply();pdQueueRender();return}
-  const t0=performance.now(),dur=ms||260;PD.free=true;
+  const t0=performance.now(),dur=ms||260;PD.free=true;PD.momFast=true;
   const step=now=>{const k=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-k,3);
     /* Zoom logarithmisch interpolieren, Verschiebung so, dass der Weg gerade wirkt */
     PD.z=z0*Math.pow(z/z0,e);PD.vx=x0+(vx-x0)*e;PD.vy=y0+(vy-y0)*e;pdApply();
@@ -3707,7 +3707,7 @@ function pdVisRect(p,m){const r=pdVR();const x0=-PD.vx/PD.z-p.left,y0=-PD.vy/PD.
 function pdDropDetail(p){if(p&&p.dt){p.dt.cv.remove();p.dt.cv.width=p.dt.cv.height=0;p.dt=null}}
 function pdDetailWant(p){const want=PD.z*pdDpr();if(!p.cv||!p.scale||want<=p.scale*1.05)return 0;const v=pdVisRect(p,0);if(!v)return 0;const d=p.dt;
   if(d&&Math.abs(d.s-want)/want<.08&&v.x0>=d.x0-.5&&v.y0>=d.y0-.5&&v.x1<=d.x1+.5&&v.y1<=d.y1+.5)return 0;return want}
-function pdMoving(){const a=PD.act;return !!(PD.mom||a&&(a.kind==='pinch'||a.kind==='pan'&&(a.go||a.ptype!=='touch'&&a.moved)))}
+function pdMoving(){const a=PD.act;return !!(PD.mom&&PD.momFast||a&&(a.kind==='pinch'||a.kind==='pan'&&(a.go||a.ptype!=='touch'&&a.moved)))}
 /* Nach dem Zoomen die Ebene einmal neu aufbauen lassen, damit Schrift und Handschrift in der neuen Grösse scharf gerastert werden.
    Beim reinen Verschieben passiert das nicht: dann wird nur die fertige Ebene verschoben (flüssig). */
 function pdReraster(){const st=$('#pdStack');if(!st||PD.rasterZ===PD.z)return;PD.rasterZ=PD.z;st.classList.add('rr');requestAnimationFrame(()=>requestAnimationFrame(()=>st.classList.remove('rr')))}
@@ -4043,12 +4043,20 @@ function pdFindGo(k){const r=PD.found[k];if(!r)return;const p=PD.pages[r.i];if(!
   setTimeout(()=>p.el&&p.el.querySelectorAll('.pd-flash').forEach(x=>x.remove()),2400);
   document.querySelectorAll('#pdFindR .pd-find-it.on').forEach(x=>x.classList.remove('on'));document.querySelector(`#pdFindR [data-k="${k}"]`)?.classList.add('on');
   if(window.innerWidth<700)pdFindToggle(false)}
-function pdMomentum(act){const h=act.hist;if(!h||h.length<2)return false;const now=performance.now();const b=h[h.length-1];let a=h[0];for(const q of h)if(b[2]-q[2]<=100){a=q;break}
-  const dt=b[2]-a[2];if(dt<=0||now-b[2]>80)return false;let vx=(b[0]-a[0])/dt,vy=(b[1]-a[1])/dt;if(Math.hypot(vx,vy)<.15)return false;
-  const cap=6;const sp=Math.hypot(vx,vy);if(sp>cap){vx*=cap/sp;vy*=cap/sp}
-  let t=now;const step=n=>{const d=Math.min(40,n-t);t=n;PD.vx+=vx*d;PD.vy+=vy*d;const f=Math.pow(.9965,d);vx*=f;vy*=f;
-    const bd=pdBounds(PD.z);if(PD.vx<bd.x0||PD.vx>bd.x1)vx=0;if(PD.vy<bd.y0||PD.vy>bd.y1)vy=0;pdApply();
-    if(Math.hypot(vx,vy)>.02&&PD.doc)PD.mom=requestAnimationFrame(step);else{PD.mom=0;pdQueueRender()}};PD.mom=requestAnimationFrame(step);return true}
+/* Schwung nach dem Loslassen (wie iOS: Abbremsen ~0,998 pro ms). Liegt die Ansicht über dem Rand (Gummiband),
+   federt die betroffene Achse dabei zurück, die andere gleitet weiter. Gibt false zurück, wenn es nichts zu tun gibt. */
+function pdMomentum(act){const h=act.hist||[];const now=performance.now();let vx=0,vy=0;
+  if(h.length>=2){const b=h[h.length-1];let a=h[0];for(const q of h)if(b[2]-q[2]<=100){a=q;break}const dt=b[2]-a[2];
+    if(dt>0&&now-b[2]<=120){vx=(b[0]-a[0])/dt;vy=(b[1]-a[1])/dt}}
+  const bd0=pdBounds(PD.z);if(bd0.x0===bd0.x1)vx=0;const sp=Math.hypot(vx,vy),cap=8;if(sp>cap){vx*=cap/sp;vy*=cap/sp}if(Math.hypot(vx,vy)<.12){vx=0;vy=0}
+  if(!vx&&!vy&&!pdOut())return false;
+  PD.free=true;let t=now;const step=n=>{const d=Math.min(40,Math.max(1,n-t));t=n;PD.vx+=vx*d;PD.vy+=vy*d;const f=Math.pow(.998,d);vx*=f;vy*=f;
+    const bd=pdBounds(PD.z),k=1-Math.pow(.985,d);let out=false;
+    if(PD.vx<bd.x0||PD.vx>bd.x1){const tg=PD.vx<bd.x0?bd.x0:bd.x1;if(Math.sign(vx)!==Math.sign(tg-PD.vx))vx*=Math.pow(.9,d);PD.vx+=(tg-PD.vx)*k;out=Math.abs(tg-PD.vx)>.5||out;if(!out)PD.vx=tg}
+    if(PD.vy<bd.y0||PD.vy>bd.y1){const tg=PD.vy<bd.y0?bd.y0:bd.y1;if(Math.sign(vy)!==Math.sign(tg-PD.vy))vy*=Math.pow(.9,d);PD.vy+=(tg-PD.vy)*k;if(Math.abs(tg-PD.vy)>.5)out=true;else PD.vy=tg}
+    pdApply();
+    const fast=Math.hypot(vx,vy)>.35||out;if(PD.momFast&&!fast){PD.momFast=false;pdQueueRender()}
+    if((Math.hypot(vx,vy)>.015||out)&&PD.doc)PD.mom=requestAnimationFrame(step);else{PD.mom=0;PD.free=false;pdApply();pdQueueRender()}};PD.momFast=true;PD.mom=requestAnimationFrame(step);return true}
 function pdStopMom(){if(PD.mom){cancelAnimationFrame(PD.mom);PD.mom=0}if(PD.free&&!(PD.act&&(PD.act.kind==='pan'||PD.act.kind==='pinch'))){PD.free=false}}
 function pdAddText(p,x,y,ww,fsz){const items=PD.ink[p.id]||(PD.ink[p.id]=[]);const fs=fsz||Math.round(PD_FS[PD.fs]*(p.mr&&x>=p.sw||p.mb&&y>=p.sh?Math.max(1,p.sw/720):1));const w=ww||Math.max(80,Math.min(p.mr&&x>=p.sw?p.w-x-12:320,p.w-x-6));
   PD.txtSnap={pid:p.id,json:JSON.stringify(items)};const it={id:wbUid(),type:'text',x:R2(Math.min(x,p.w-w)),y:R2(Math.max(0,y-fs*.8)),w,fs,c:PD.color,text:''};items.push(it);
@@ -4167,14 +4175,14 @@ function pdBind(){
       act.p.el.querySelectorAll('.pd-t,.pd-im').forEach(el=>{if(!ids.has(el.dataset.id))return;el.style.transformOrigin=`${act.ox-parseFloat(el.style.left)}px ${act.oy-parseFloat(el.style.top)}px`;el.style.transform=`scale(${k})`});
       const h=$('#pdSelH');h.style.left=(PD.vx+(act.p.left+act.ox+(act.cx+5-act.ox)*k)*PD.z)+'px';h.style.top=(PD.vy+(act.p.top+act.oy+(act.cy+5-act.oy)*k)*PD.z)+'px';return}
     if(act.kind==='pan'){if(act.ptype==='touch'&&!act.go){if(Math.hypot(dx,dy)<(PD.penSeen?10:5))return;act.go=true;act.sx=e.clientX;act.sy=e.clientY;act.vx=PD.vx;act.vy=PD.vy;PD.free=true;return}
-      const ddx=e.clientX-act.sx,ddy=e.clientY-act.sy;if(act.ptype==='touch'){const bd=pdBounds(PD.z);PD.vx=pdRub(act.vx+ddx,bd.x0,bd.x1);PD.vy=pdRub(act.vy+ddy,bd.y0,bd.y1)}else{PD.vx=act.vx+ddx;PD.vy=act.vy+ddy}act.hist.push([e.clientX,e.clientY,performance.now()]);if(act.hist.length>6)act.hist.shift();pdApplySoon()}
+      const ddx=e.clientX-act.sx,ddy=e.clientY-act.sy;if(act.ptype==='touch'){const bd=pdBounds(PD.z);PD.vx=bd.x0===bd.x1?bd.x0:pdRub(act.vx+ddx,bd.x0,bd.x1);PD.vy=pdRub(act.vy+ddy,bd.y0,bd.y1)}else{PD.vx=act.vx+ddx;PD.vy=act.vy+ddy}act.hist.push([e.clientX,e.clientY,performance.now()]);if(act.hist.length>6)act.hist.shift();pdApplySoon()}
   });
   const end=e=>{
     if(e.pointerType==='pen')PD.penT=performance.now();if(PD.palm.delete(e.pointerId))return;const had=!!PD.ptrs[e.pointerId];delete PD.ptrs[e.pointerId];if(e.pointerType==='touch'&&PD.gest&&!Object.values(PD.ptrs).some(q=>q.t==='touch'))PD.gest.end=performance.now();const act=PD.act;if(!act||!had)return;
     if(act.kind==='pinch'){const left=Object.keys(PD.ptrs);
       if(left.length===1&&act.moved){const q=PD.ptrs[left[0]];if(q.t==='touch'){PD.act={id:+left[0],ptype:'touch',sx:q.x,sy:q.y,moved:true,go:true,t0:Date.now(),kind:'pan',vx:PD.vx,vy:PD.vy,hist:[[q.x,q.y,performance.now()]],p:null};return}}
       if(!left.length){PD.act=null;PD.free=false;
-        if(act.moved){if(pdOut()||Math.abs(PD.z/pdFitZ()-1)<.07)pdSettle(act.mx,act.my);else if(!pdMomentum(act))pdQueueRender()}else pdQueueRender();
+        if(act.moved){if(PD.z<PD_ZMIN||PD.z>PD_ZMAX||Math.abs(PD.z/pdFitZ()-1)<.07)pdSettle(act.mx,act.my);else if(!pdMomentum(act))pdQueueRender()}else pdQueueRender();
         if(e.type!=='pointercancel'&&!act.moved&&Date.now()-act.t0<350){const redo=act.n>=3;const ok=pdHistory(redo?1:-1);toast(ok?(redo?'Wiederholt':'Rückgängig'):(redo?'Nichts zum Wiederholen':'Nichts rückgängig zu machen'))}}
       return}
     if(e.pointerId!==act.id)return;PD.act=null;clearTimeout(act.hold);
@@ -4201,7 +4209,7 @@ function pdBind(){
       for(const it of PD.ink[act.p.id]||[])if(set.has(it.id)){if(it.type!=='ink'){it.x=R2(it.x+act.dx);it.y=R2(it.y+act.dy)}else it.pts=it.pts.map((v,i)=>R2(v+(i%2?act.dy:act.dx)))}
       pdRenderInk(act.p.id);pdSelDraw();pdChanged(act.p.id);return}
     if(act.kind==='pan'){clearTimeout(act.lp);if(act.lpDone)return;PD.free=false;
-      if(act.moved&&(act.go||act.ptype!=='touch')){if(pdOut())pdSettle();else if(!pdMomentum(act))pdQueueRender();return}
+      if(act.moved&&(act.go||act.ptype!=='touch')){if(PD.z<PD_ZMIN||PD.z>PD_ZMAX)pdSettle();else if(!pdMomentum(act))pdQueueRender();return}
       if(act.ptype==='touch'&&e.type!=='pointercancel'&&PD.tool!=='text'){const now=performance.now(),lt=PD.lastTap;
         if(lt&&now-lt.t<320&&Math.hypot(e.clientX-lt.x,e.clientY-lt.y)<36){PD.lastTap=null;pdDoubleTap(e.clientX,e.clientY);return}PD.lastTap={t:now,x:e.clientX,y:e.clientY}}
       if(e.type==='pointercancel')return;
