@@ -6156,7 +6156,7 @@ function norm(s){return deHomo(s).replace(/[\u00AD\u200B-\u200F\u2060\uFEFF]/g,'
   .replace(/√\s*\(/g,'sqrt(').replace(/√\s*([a-zA-Z]|\d+(?:\.\d+)?)/g,'sqrt($1)')
   .replace(/[   ]/g,' ').trim()}
 /* Tokens: Zahlen, einzelne Variablen (ab = a·b), Funktionen, Klammern, Operatoren; fehlende Malpunkte werden ergänzt */
-function toMath(src){const s=norm(src);const out=[];let i=0;const T=(k,v)=>out.push({k,v});
+function toMath(src){const s=norm(src);const out=[];let i=0,fd=0;const T=(k,v)=>out.push({k,v});
   while(i<s.length){const c=s[i];
     if(c===' '){i++;continue}
     if(/[0-9.]/.test(c)){let j=i;while(j<s.length&&/[0-9.]/.test(s[j]))j++;const n=s.slice(i,j);if(!/^\d*\.?\d+$|^\d+\.$/.test(n))throw new Error(`«${n}» ist keine Zahl`);T('num',n);i=j;continue}
@@ -6170,6 +6170,8 @@ function toMath(src){const s=norm(src);const out=[];let i=0;const T=(k,v)=>out.p
       i=j;continue}
     if('+-*/^()'.includes(c)){T(c==='('||c===')'?c:'op',c);i++;continue}
     if(c==='='){T('eq','=');i++;continue}
+    /* Glyphe ohne Zeichen (U+FFFD), z. B. grosse Klammern im PDF: paarweise als ( und ) lesen */
+    if(c==='\uFFFD'){const pv=out[out.length-1];if(fd>0&&pv&&(pv.k==='num'||pv.k==='var'||pv.k===')')){fd--;T(')',')')}else{fd++;T('(','(')}i++;continue}
     /* Unbekanntes Symbol zwischen zwei Werten (z. B. ein Malzeichen aus einer Sonderschrift des PDFs): als Mal lesen */
     {const pv=out[out.length-1],nx=s.slice(i+1).trimStart()[0];
       if(/[\p{Sm}\p{So}\p{Co}\p{Po}]/u.test(c)&&pv&&(pv.k==='num'||pv.k==='var'||pv.k===')')&&nx&&/[\w(.äöüÄÖÜ√]/.test(nx)){T('op','*');i++;continue}}
