@@ -3358,7 +3358,7 @@ const PD_CACHE=new Map();
 /* Favoriten: fertige Stifte/Marker mit Farbe, Stärke und Stiftart, mit einem Tipp wählbar */
 const PD_FAV0=[{t:'pen',c:0,s:1,k:'fountain'},{t:'pen',c:1,s:1,k:'fountain'},{t:'pen',c:2,s:2,k:'ball'},{t:'hl',c:0,s:1}];
 const PD={doc:null,pdf:null,pages:[],ink:{},tool:LS.get('pdTool','pen'),color:LS.get('pdColor',0),size:LS.get('pdSize',1),hl:LS.get('pdHl',0),hlSize:LS.get('pdHlSize',1),fs:LS.get('pdFs',1),shape:LS.get('pdShape','line'),
-  eraseHl:false,eraseMode:LS.get('pdEraseMode','stroke'),erSize:LS.get('pdErSize',1),scribble:LS.get('pdScribble',true),hlSnap:LS.get('pdHlSnap',true),txt:new Map(),found:[],findT:0,hold:LS.get('pdHold',true),favs:LS.get('pdFavs',null)||PD_FAV0,penType:LS.get('pdPenType','fountain'),smooth:LS.get('pdSmooth',true),myCols:LS.get('pdMyCols',[]),myHl:LS.get('pdMyHl',[]),outline:null,thDrag:null,finger:LS.get('pdFinger',false),penSeen:LS.get('wbPen',false),thumbs:LS.get('pdThumbs',window.innerWidth>900),
+  eraseHl:false,eraseMode:LS.get('pdEraseMode','stroke'),erSize:LS.get('pdErSize',1),scribble:LS.get('pdScribble',true),hlSnap:LS.get('pdHlSnap',true),txt:new Map(),found:[],findT:0,hold:LS.get('pdHold',true),favs:LS.get('pdFavs',null)||PD_FAV0,penType:LS.get('pdPenType','fountain'),smooth:LS.get('pdSmooth',true),myCols:LS.get('pdMyCols',[]),myHl:LS.get('pdMyHl',[]),outline:null,thDrag:null,palm:new Set(),penT:-1e9,gest:null,finger:LS.get('pdFinger',false),penSeen:LS.get('wbPen',false),thumbs:LS.get('pdThumbs',window.innerWidth>900),
   z:1,vx:0,vy:0,W:0,H:0,cur:0,fitted:true,ptrs:{},act:null,undo:[],redo:[],dirty:new Set(),saveT:0,sel:null,txtSnap:null,raf:0,renderT:0,queue:[],busy:false,mom:0,missing:'',coverDirty:false,view:null,thumbImg:new Map(),thumbT:{},ro:null,io:null,zoomT:0};
 const pdKey=id=>'pdf:'+id;
 const R2=v=>Math.round(v*20)/20;
@@ -3562,7 +3562,7 @@ async function pdOpen(id){
   closeSheet();
   PD.doc=JSON.parse(JSON.stringify(d));delete PD.doc.cover;
   if(!Array.isArray(PD.doc.pages)||!PD.doc.pages.length)PD.doc.pages=[{id:wbUid(),bg:'grid',w:PD_A4[0],h:PD_A4[1]}];
-  PD._pgShown=0;PD.cur=0;PD.outline=null;PD.txt=new Map();PD.found=[];PD.tsel=null;PD.ink=pdInkOf(id);PD.undo=[];PD.redo=[];PD.sel=null;PD.dirty=new Set();PD.pdf=null;PD.missing='';PD.coverDirty=false;PD.act=null;PD.ptrs={};PD.thumbImg=new Map();
+  PD._pgShown=0;PD.cur=0;PD.outline=null;PD.palm=new Set();PD.gest=null;PD.txt=new Map();PD.found=[];PD.tsel=null;PD.ink=pdInkOf(id);PD.undo=[];PD.redo=[];PD.sel=null;PD.dirty=new Set();PD.pdf=null;PD.missing='';PD.coverDirty=false;PD.act=null;PD.ptrs={};PD.thumbImg=new Map();
   document.body.classList.add('pd-open');
   let ed=$('#pdEd');if(!ed){ed=document.createElement('div');ed.id='pdEd';ed.className='pd-ed';ed.setAttribute('role','dialog');ed.setAttribute('aria-label','PDF bearbeiten');document.body.appendChild(ed)}
   ed.innerHTML=pdEditorHtml();
@@ -3815,6 +3815,13 @@ function pdHoldArm(act){clearTimeout(act.hold);if(!PD.hold)return;act.hold=setTi
   let dev=0;for(let i=2;i<p.length-2;i+=2)dev=Math.max(dev,segDist(p[i],p[i+1],x0,y0,x1,y1));
   if(L*PD.z>=40&&dev<=L*.14){act.straight=true;act.s.pts=[x0,y0,x1,y1];act.s.sh=1;delete act.s.wm;pdLiveUpd();return}
   if(act.s.hl)return;const sh=pdRecognize(p);if(!sh)return;act.shaped=true;act.s.pts=sh;act.s.sh=1;delete act.s.wm;pdLiveUpd()},600)}
+/* Handballen: Berührungen kurz vor, während und nach dem Pencil oder mit grosser Auflagefläche sind keine Finger.
+   Landet der Pencil kurz nach einer Finger-Bewegung, war das der Handballen: die Ansicht springt zurück. */
+const PD_PALM_MS=500,PD_PALM_PX=60;
+function pdIsPalm(e){if(!PD.penSeen)return false;if(performance.now()-PD.penT<PD_PALM_MS)return true;return (e.width||0)>=PD_PALM_PX||(e.height||0)>=PD_PALM_PX}
+function pdPalmUndo(){const g=PD.gest;PD.gest=null;if(!g||!PD.penSeen)return;const now=performance.now();
+  if(now-g.t0>1500||(g.end&&now-g.end>600))return;if(g.vx===PD.vx&&g.vy===PD.vy&&g.z===PD.z)return;
+  pdStopMom();PD.vx=g.vx;PD.vy=g.vy;PD.z=g.z;pdApply();pdQueueRender()}
 function pdAbort(){const a=PD.act;if(!a)return;clearTimeout(a.hold);if(a.el)a.el.remove();
   if(a.kind==='erase'){for(const pid in a.snaps){PD.ink[pid]=JSON.parse(a.snaps[pid]);pdRenderInk(pid)}}
   if(a.kind==='tsel')pdTselClear();
@@ -4023,15 +4030,18 @@ function pdBind(){
   st.addEventListener('focusout',e=>{if(e.target.tagName!=='TEXTAREA')return;const pid=e.target.closest('.pd-page').dataset.pid;const id=e.target.closest('.pd-t').dataset.id;
     setTimeout(()=>{const items=PD.ink[pid]||[];const it=items.find(i=>i.id===id);if(it&&!String(it.text||'').trim())PD.ink[pid]=items.filter(i=>i!==it);
       const s=PD.txtSnap;PD.txtSnap=null;if(s&&s.json!==JSON.stringify(PD.ink[s.pid]||[]))pdPushUndo({[s.pid]:s.json});pdRenderInk(pid);pdChanged(pid)},0)});
+  v.addEventListener('pointermove',e=>{if(e.pointerType==='pen')PD.penT=performance.now()},true);
+  v.addEventListener('pointerdown',e=>{if(e.pointerType==='pen')PD.penT=performance.now()},true);
   v.addEventListener('pointerdown',e=>{
     if(e.button>0&&e.pointerType==='mouse')return;
     if(e.target.closest('.pd-selbar'))return;
     const cur=PD.act;
-    if(e.pointerType==='touch'&&cur&&cur.ptype==='pen')return; /* Handballen liegt auf */
+    if(e.pointerType==='touch'&&(cur&&cur.ptype==='pen'||pdIsPalm(e))){PD.palm.add(e.pointerId);return} /* Handballen liegt auf */
     if(e.pointerType==='pen'){
       if(!PD.penSeen){PD.penSeen=true;LS.set('wbPen',true);if(!PD.finger)toast('Apple Pencil erkannt: Der Pencil schreibt, mit dem Finger blätterst und zoomst du.')}
-      for(const k of Object.keys(PD.ptrs))if(PD.ptrs[k].t==='touch')delete PD.ptrs[k];
-      if(cur&&(cur.kind==='pan'||cur.kind==='pinch'))PD.act=null}
+      for(const k of Object.keys(PD.ptrs))if(PD.ptrs[k].t==='touch'){PD.palm.add(+k);delete PD.ptrs[k]}
+      pdPalmUndo();if(cur&&(cur.kind==='pan'||cur.kind==='pinch'))PD.act=null}
+    if(e.pointerType==='touch'&&!Object.values(PD.ptrs).some(q=>q.t==='touch'))PD.gest={t0:performance.now(),vx:PD.vx,vy:PD.vy,z:PD.z,end:0};
     pdStopMom();
     PD.ptrs[e.pointerId]={x:e.clientX,y:e.clientY,t:e.pointerType};const ids=Object.keys(PD.ptrs);
     if(e.pointerType==='touch'&&ids.length>=2){
@@ -4091,10 +4101,10 @@ function pdBind(){
       act.p.el.querySelectorAll('svg path[data-id]').forEach(el=>{if(ids.has(el.dataset.id))el.setAttribute('transform',tr)});const sb=act.p.el.querySelector('.pd-selbox');if(sb)sb.setAttribute('transform',tr);
       act.p.el.querySelectorAll('.pd-t,.pd-im').forEach(el=>{if(!ids.has(el.dataset.id))return;el.style.transformOrigin=`${act.ox-parseFloat(el.style.left)}px ${act.oy-parseFloat(el.style.top)}px`;el.style.transform=`scale(${k})`});
       const h=$('#pdSelH');h.style.left=(PD.vx+(act.p.left+act.ox+(act.cx+5-act.ox)*k)*PD.z)+'px';h.style.top=(PD.vy+(act.p.top+act.oy+(act.cy+5-act.oy)*k)*PD.z)+'px';return}
-    if(act.kind==='pan'){PD.vx=act.vx+dx;PD.vy=act.vy+dy;act.hist.push([e.clientX,e.clientY,performance.now()]);if(act.hist.length>6)act.hist.shift();pdApplySoon()}
+    if(act.kind==='pan'){if(act.ptype==='touch'&&PD.penSeen&&!act.go){if(Math.hypot(dx,dy)<10)return;act.go=true}PD.vx=act.vx+dx;PD.vy=act.vy+dy;act.hist.push([e.clientX,e.clientY,performance.now()]);if(act.hist.length>6)act.hist.shift();pdApplySoon()}
   });
   const end=e=>{
-    const had=!!PD.ptrs[e.pointerId];delete PD.ptrs[e.pointerId];const act=PD.act;if(!act||!had)return;
+    if(e.pointerType==='pen')PD.penT=performance.now();if(PD.palm.delete(e.pointerId))return;const had=!!PD.ptrs[e.pointerId];delete PD.ptrs[e.pointerId];if(e.pointerType==='touch'&&PD.gest&&!Object.values(PD.ptrs).some(q=>q.t==='touch'))PD.gest.end=performance.now();const act=PD.act;if(!act||!had)return;
     if(act.kind==='pinch'){if(!Object.keys(PD.ptrs).length){PD.act=null;pdQueueRender();
         if(e.type!=='pointercancel'&&!act.moved&&Date.now()-act.t0<350){const redo=act.n>=3;const ok=pdHistory(redo?1:-1);toast(ok?(redo?'Wiederholt':'Rückgängig'):(redo?'Nichts zum Wiederholen':'Nichts rückgängig zu machen'))}}
       return}
