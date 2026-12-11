@@ -5492,6 +5492,77 @@ if(L.get('calcOpen',false))setTimeout(()=>openCalc(),400);
 })();
 </script>
 <style>.calc-launch svg{width:18px;height:18px}.calc-launch[aria-pressed="true"]{color:var(--accent);background:var(--accent-soft)}</style>
+<!-- Fokusmodus im PDF-Editor: klappt Kopfzeile und Werkzeugleiste weg, eine kleine schwebende Leiste bleibt. Eigener Block, damit der PDF-Editor-Code unberührt bleibt. -->
+<style>
+.pd-ed.pd-focus>.pd-top,.pd-ed.pd-focus>.pd-tools{display:none}
+.pd-focus-btn svg{width:18px;height:18px}
+.pd-fbar{display:none}
+.pd-ed.pd-focus .pd-fbar{display:flex;position:absolute;z-index:8;top:calc(env(safe-area-inset-top,0px) + 8px);left:50%;transform:translateX(-50%);align-items:center;gap:2px;padding:4px;border-radius:999px;
+  background:color-mix(in srgb,var(--surface) 88%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);border:1px solid var(--line);box-shadow:0 8px 24px -12px rgb(0 0 0 / .45);touch-action:none;max-width:calc(100vw - 16px)}
+.pd-fbar button{display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:999px;background:transparent;color:var(--fg);cursor:pointer;padding:0;font:600 15px/1 var(--f-body)}
+.pd-fbar button svg{width:18px;height:18px}
+.pd-fbar button[aria-pressed="true"]{background:var(--accent-soft);color:var(--accent)}
+.pd-fbar button:disabled{opacity:.35}
+.pd-fbar button.sw{width:22px;height:22px;margin:0 4px;background:var(--c);box-shadow:inset 0 0 0 1px rgb(128 128 128 / .5)}
+.pd-fbar button.sw.on{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--c)}
+.pd-fbar .pd-fgrip{width:18px;cursor:grab;color:var(--muted)}
+.pd-fbar .pd-fsep{width:1px;height:20px;background:var(--line);margin:0 4px}
+@media (pointer:coarse){.pd-fbar button{width:40px;height:40px}.pd-fbar button.sw{width:26px;height:26px}}
+@media (max-width:560px){.pd-fbar .sw[data-i="3"],.pd-fbar .sw[data-i="4"]{display:none}}
+</style>
+<script>
+(()=>{
+const LSK='pdFocus',POSK='pdFocusX';
+const rd=(k,d)=>{try{const v=localStorage.getItem('sp_'+k);return v==null?d:JSON.parse(v)}catch{return d}};
+const wr=(k,v)=>{try{localStorage.setItem('sp_'+k,JSON.stringify(v))}catch{}};
+const svg=p=>`<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const I_IN='<path d="M7.5 3.5v4h-4M12.5 3.5v4h4M7.5 16.5v-4h-4M12.5 16.5v-4h4"/>',I_OUT='<path d="M3.5 7.5v-4h4M16.5 7.5v-4h-4M3.5 12.5v4h4M16.5 12.5v4h-4"/>';
+const ed=()=>document.getElementById('pdEd');
+const on=()=>!!ed()?.classList.contains('pd-focus');
+const TOOLS=[['pen','Stift'],['hl','Marker'],['erase','Radierer'],['lasso','Lasso']];
+function barHtml(){
+  const P=typeof PD!=='undefined'?PD:{};const t=P.tool;
+  const ic=k=>{try{return wbIco(PD_ICO[k])}catch{return k[0].toUpperCase()}};
+  const cols=(()=>{try{
+    if(t==='hl')return PD_HL.slice(0,4).map((c,i)=>`<button class="sw${P.hl===i?' on':''}" style="--c:${c}" data-act="pd-hl" data-i="${i}" aria-label="Marker ${PD_HL_LABEL[i]}"></button>`).join('');
+    if(t==='pen'||t==='shape'||t==='text')return WB_COLORS.slice(0,5).map((c,i)=>`<button class="sw${P.color===i?' on':''}" style="--c:${c}" data-act="pd-color" data-i="${i}" aria-label="Farbe ${WB_COLOR_LABEL[i]}"></button>`).join('');
+  }catch{}return ''})();
+  return `<button class="pd-fgrip" aria-label="Leiste verschieben" title="Leiste verschieben">⋮⋮</button>
+    ${TOOLS.map(([k,l])=>`<button data-act="pd-tool" data-t="${k}" aria-pressed="${t===k}" title="${l}" aria-label="${l}">${ic(k)}</button>`).join('')}
+    ${cols?`<span class="pd-fsep"></span>${cols}`:''}
+    <span class="pd-fsep"></span>
+    <button data-act="pd-undo" title="Rückgängig" aria-label="Rückgängig">↶</button><button data-act="pd-redo" title="Wiederholen" aria-label="Wiederholen">↷</button>
+    <span class="pd-fsep"></span>
+    <button data-act="pd-focus" aria-pressed="true" title="Leisten wieder einblenden (⌥F)" aria-label="Leisten wieder einblenden">${svg(I_OUT)}</button>`}
+function placeBar(b){const x=rd(POSK,null);if(x==null){b.style.left='';b.style.transform='';return}
+  const w=b.offsetWidth||300,max=Math.max(8,innerWidth-w-8);b.style.left=Math.min(max,Math.max(8,x))+'px';b.style.transform='none'}
+function renderBar(){const e=ed();if(!e)return;let b=e.querySelector(':scope>.pd-fbar');
+  if(!on()){if(b)b.innerHTML='';return}
+  if(!b){b=document.createElement('div');b.className='pd-fbar';b.setAttribute('role','toolbar');b.setAttribute('aria-label','Werkzeuge (Fokusmodus)');e.appendChild(b)}
+  b.innerHTML=barHtml();placeBar(b)}
+function relayout(){requestAnimationFrame(()=>{dispatchEvent(new Event('resize'));document.getElementById('pdView')?.dispatchEvent(new Event('scroll'))})}
+function setFocus(v){const e=ed();if(!e)return;e.classList.toggle('pd-focus',v);wr(LSK,v);syncBtn();renderBar();relayout();
+  if(typeof toast==='function')toast(v?'Fokusmodus: Leisten ausgeblendet. Oben rechts in der kleinen Leiste wieder einblenden (⌥F).':'Leisten wieder eingeblendet.')}
+function syncBtn(){document.querySelectorAll('.pd-focus-btn').forEach(b=>b.setAttribute('aria-pressed',on()))}
+/* Knopf in der Kopfzeile, direkt vor «Exportieren» */
+const BTN=`<button class="btn icon ghost small pd-focus-btn" data-act="pd-focus" title="Fokusmodus: Leisten ausblenden (⌥F)" aria-label="Fokusmodus: Leisten ausblenden">${svg(I_IN)}</button>`;
+function ensure(){const e=ed();if(!e)return;const top=e.querySelector('.pd-top');
+  if(top&&!top.querySelector('.pd-focus-btn')){const ex=top.querySelector('[data-act="pd-export"]');if(ex)ex.insertAdjacentHTML('beforebegin',BTN);else top.insertAdjacentHTML('beforeend',BTN)}
+  const want=!!rd(LSK,false);if(e.classList.contains('pd-focus')!==want){e.classList.toggle('pd-focus',want);relayout()}
+  const b=e.querySelector(':scope>.pd-fbar');if(want&&(!b||!b.firstChild))renderBar();syncBtn()}
+let t2=0;new MutationObserver(()=>{if(t2)return;t2=requestAnimationFrame(()=>{t2=0;const e=ed();if(e&&!e.__pdfObs){e.__pdfObs=true;new MutationObserver(()=>ensure()).observe(e,{childList:true})}ensure()})}).observe(document.body,{childList:true});
+/* Klick: Umschalten; nach Werkzeug-/Farbwechsel die kleine Leiste nachführen */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act="pd-focus"]');if(b){e.preventDefault();setFocus(!on());return}
+  if(on()&&e.target.closest('#pdEd [data-act^="pd-"]'))setTimeout(renderBar,0)});
+/* ⌥F (keyup, weil der Editor keydown abfängt) */
+addEventListener('keyup',e=>{if(!e.altKey||e.metaKey||e.ctrlKey||e.code!=='KeyF'||!ed()||ed().hidden)return;const x=e.target;if(x&&(x.isContentEditable||['INPUT','TEXTAREA','SELECT'].includes(x.tagName)))return;setFocus(!on())},true);
+/* Leiste seitlich verschieben (am Griff ziehen) */
+document.addEventListener('pointerdown',e=>{const g=e.target.closest('.pd-fbar .pd-fgrip');if(!g)return;e.preventDefault();e.stopPropagation();const b=g.parentElement,r=b.getBoundingClientRect(),dx=e.clientX-r.left;
+  const mv=ev=>{wr(POSK,ev.clientX-dx);placeBar(b)},up=()=>{removeEventListener('pointermove',mv,true);removeEventListener('pointerup',up,true)};
+  addEventListener('pointermove',mv,true);addEventListener('pointerup',up,true)},true);
+addEventListener('resize',()=>{const b=document.querySelector('#pdEd>.pd-fbar');if(b&&on())placeBar(b)});
+})();
+</script>
 <!-- ===== Scanner: Arbeitsblätter mit der Kamera digitalisieren (eigener Block, nutzt pdImport und pdf-lib) ===== -->
 <style>
 body.sc-open{overflow:hidden}
