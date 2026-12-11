@@ -2467,6 +2467,9 @@ function wbBind(v){
     if(act.kind==='pan')clearTimeout(act.lp);
     if(act.kind==='pan'&&act.lpDone)return;
     if(act.kind==='pan'&&!act.moved){
+      if(e.pointerType==='touch'&&e.type!=='pointercancel'){const now=performance.now(),l=WB.tap3;
+        if(l&&now-l.t<350&&Math.hypot(e.clientX-l.x,e.clientY-l.y)<48){l.n++;l.t=now}else WB.tap3={n:1,t:now,x:e.clientX,y:e.clientY};
+        if(WB.tap3.n>=3){WB.tap3=null;if(WB.tool==='erase'){const t=WB.prevTool&&WB.prevTool!=='erase'?WB.prevTool:'pen';wbSetTool(t);toast(wbToolLabel[t]||'Stift')}else{WB.prevTool=WB.tool;wbSetTool('erase');toast('Radierer · nochmals 3× tippen für zurück')}return}}
       if(act.noTap)return;
       const p=wbToCanvas(e.clientX,e.clientY);
       if(WB.multi.length){wbSetMulti([]);return}
@@ -3678,6 +3681,9 @@ function pdSettle(sx,sy){const r=pdVR();if(sx==null){sx=r.left+r.width/2;sy=r.to
   pdAnimTo(z,sx-r.left-ax*z,sy-r.top-ay*z,220)}
 function pdOut(){const b=pdBounds(PD.z);return PD.z<PD_ZMIN||PD.z>PD_ZMAX||PD.vx<b.x0-.5||PD.vx>b.x1+.5||PD.vy<b.y0-.5||PD.vy>b.y1+.5}
 /* Doppeltipp mit dem Finger: hineinzoomen auf die getippte Stelle, nochmals: zurück auf Seitenbreite */
+/* Dreifachtipp mit dem Finger: Ersatz für den Doppeltipp auf den Apple Pencil, den Safari nicht an Webseiten weitergibt */
+function pdToolSwap(){if(PD.tool==='erase'){const t=PD.prevTool&&PD.prevTool!=='erase'?PD.prevTool:'pen';pdSetTool(t);toast((PD_TOOLS.find(x=>x[0]===t)||[0,'Stift'])[1])}
+  else{PD.prevTool=PD.tool;pdSetTool('erase');toast('Radierer · nochmals 3× tippen für zurück')}}
 function pdDoubleTap(sx,sy){const r=pdVR();const fit=pdFitZ();const ax=(sx-r.left-PD.vx)/PD.z,ay=(sy-r.top-PD.vy)/PD.z;
   if(PD.z<fit*1.35){const z=Math.min(PD_ZMAX,fit*2.4);PD.fitted=false;pdAnimTo(z,sx-r.left-ax*z,sy-r.top-ay*z,280)}
   else{PD.fitted=true;pdAnimTo(fit,r.width/2-PD.W/2*fit,sy-r.top-ay*fit,280)}}
@@ -3883,7 +3889,8 @@ function pdHoldArm(act){clearTimeout(act.hold);if(!PD.hold)return;act.hold=setTi
   const x0=p[0],y0=p[1],x1=p[p.length-2],y1=p[p.length-1];const L=Math.hypot(x1-x0,y1-y0);
   let dev=0;for(let i=2;i<p.length-2;i+=2)dev=Math.max(dev,segDist(p[i],p[i+1],x0,y0,x1,y1));
   if(L*PD.z>=40&&dev<=L*.14){act.straight=true;act.s.pts=[x0,y0,x1,y1];act.s.sh=1;delete act.s.wm;pdLiveUpd();return}
-  if(act.s.hl)return;const sh=pdRecognize(p);if(!sh)return;act.shaped=true;act.s.pts=sh;act.s.sh=1;delete act.s.wm;pdLiveUpd()},600)}
+  if(act.s.hl)return;const sh=pdRecognize(p);if(!sh)return;act.shaped=true;act.s.pts=sh;
+  {let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity;for(let i=0;i<sh.length;i+=2){a=Math.min(a,sh[i]);c=Math.max(c,sh[i]);b=Math.min(b,sh[i+1]);d=Math.max(d,sh[i+1])}act.sg={pts:sh.slice(),cx:(a+c)/2,cy:(b+d)/2,ax:x1,ay:y1}}act.s.sh=1;delete act.s.wm;pdLiveUpd()},600)}
 /* Handballen: Berührungen kurz vor, während und nach dem Pencil oder mit grosser Auflagefläche sind keine Finger.
    Landet der Pencil kurz nach einer Finger-Bewegung, war das der Handballen: die Ansicht springt zurück. */
 const PD_PALM_MS=350,PD_PALM_PX=100;
@@ -4200,7 +4207,10 @@ function pdBind(){
     let evs=e.getCoalescedEvents?e.getCoalescedEvents():[];if(!evs.length)evs=[e];
     const loc=ev=>{const L=pdToLayout(ev.clientX,ev.clientY);return {x:L.x-act.p.left,y:L.y-act.p.top}};
     if(act.kind==='ink'){e.preventDefault();const pts=act.s.pts;
-      if(act.shaped)return;
+      /* Erkannte Form: solange der Stift aufliegt, wie in Goodnotes weiter ziehen (Grösse und Drehung um die Mitte) */
+      if(act.shaped){const g=act.sg;if(!g)return;const q=loc(e);const d0=Math.hypot(g.ax-g.cx,g.ay-g.cy);if(d0<2)return;
+        const k=Math.max(.1,Math.hypot(q.x-g.cx,q.y-g.cy)/d0);let rot=Math.atan2(q.y-g.cy,q.x-g.cx)-Math.atan2(g.ay-g.cy,g.ax-g.cx);rot=Math.atan2(Math.sin(rot),Math.cos(rot));if(Math.abs(rot)<.14)rot=0;
+        const c=Math.cos(rot)*k,sn=Math.sin(rot)*k;act.s.pts=g.pts.map((v,i)=>i%2?R2(g.cy+(g.pts[i-1]-g.cx)*sn+(v-g.cy)*c):R2(g.cx+(v-g.cx)*c-(g.pts[i+1]-g.cy)*sn));pdLiveUpd();return}
       if(act.straight){const q=loc(e);act.s.pts=[pts[0],pts[1],R2(q.x),R2(q.y)];pdLiveUpd();return}
       const md=.6/PD.z;for(const ev of evs){const q=loc(ev);const add=Math.hypot(q.x-pts[pts.length-2],q.y-pts[pts.length-1])>=md;if(add)pts.push(R2(q.x),R2(q.y));pdPressure(act,ev,add)}
       act.pred=null;if(e.getPredictedEvents){const pe=e.getPredictedEvents();if(pe.length){const q=loc(pe[Math.min(pe.length-1,1)]);if(Math.hypot(q.x-pts[pts.length-2],q.y-pts[pts.length-1])<14/PD.z)act.pred=[R2(q.x),R2(q.y)]}}
@@ -4256,7 +4266,11 @@ function pdBind(){
     if(act.kind==='pan'){clearTimeout(act.lp);if(act.lpDone)return;PD.free=false;
       if(act.moved&&(act.go||act.ptype!=='touch')){if(PD.z<PD_ZMIN||PD.z>PD_ZMAX)pdSettle();else if(!pdMomentum(act))pdQueueRender();return}
       if(act.ptype==='touch'&&e.type!=='pointercancel'&&PD.tool!=='text'){const now=performance.now(),lt=PD.lastTap;
-        if(lt&&now-lt.t<320&&Math.hypot(e.clientX-lt.x,e.clientY-lt.y)<36){PD.lastTap=null;pdDoubleTap(e.clientX,e.clientY);return}PD.lastTap={t:now,x:e.clientX,y:e.clientY}}
+        /* Doppeltipp zoomt (kurz verzögert, falls ein dritter Tipp folgt), Dreifachtipp wechselt Stift ↔ Radierer */
+        if(lt&&now-lt.t<350&&Math.hypot(e.clientX-lt.x,e.clientY-lt.y)<48){clearTimeout(PD.tapT);
+          if(lt.n>=2){PD.lastTap=null;pdToolSwap();return}
+          PD.lastTap={t:now,x:e.clientX,y:e.clientY,n:2};const sx=e.clientX,sy=e.clientY;PD.tapT=setTimeout(()=>{if(PD.lastTap&&PD.lastTap.n===2){PD.lastTap=null;pdDoubleTap(sx,sy)}},300);return}
+        PD.lastTap={t:now,x:e.clientX,y:e.clientY,n:1}}
       if(e.type==='pointercancel')return;
       if(PD.sel){pdSetSel(null);return}
       if(PD.tsel){pdTselClear();return}
