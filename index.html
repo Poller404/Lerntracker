@@ -3593,7 +3593,8 @@ async function pdOpen(id){
   let ed=$('#pdEd');if(!ed){ed=document.createElement('div');ed.id='pdEd';ed.className='pd-ed';ed.setAttribute('role','dialog');ed.setAttribute('aria-label','PDF bearbeiten');document.body.appendChild(ed)}
   ed.innerHTML=pdEditorHtml();
   PD.view=$('#pdView');pdBind();pdLayout();
-  pdFitWidth(Math.max(0,Math.min(d.lastPage||0,PD.pages.length-1)));
+  {const pos=LS.get('pdPos:'+id,null);const pi=pos&&pos.pid?PD.pages.findIndex(p=>p.id===pos.pid):-1;
+    if(pi>=0)pdRestorePos(pos,pi);else pdFitWidth(Math.max(0,Math.min(d.lastPage||0,PD.pages.length-1)))}
   pdThumbs();pdHistUi();
   if(PD.doc.file)pdLoadPdf();
   save('pdfs',{...d,openedAt:Date.now()},true).catch(()=>{});
@@ -3626,7 +3627,7 @@ async function pdRelink(f){
   pdCacheSet(PD.doc.id,pdf);PD.pdf=pdf;PD.txt=new Map();PD.missing='';pdMissingUi();pdQueueRender();pdThumbs();toast('PDF verbunden.');
 }
 async function pdClose(silent){
-  if(!PD.doc)return;pdBlurText();pdStopMom();await pdFlush();
+  if(!PD.doc)return;pdPosSave();pdBlurText();pdStopMom();await pdFlush();
   const d=PD.doc;const st=S.pdfs.find(x=>x.id===d.id);
   let cover=st&&st.cover||'';
   const p0=d.pages[0];if((PD.coverDirty||!cover)&&!(p0.n&&!PD.pdf)){try{cover=await pdCoverFrom(PD.pdf,d.pages[0],PD.ink[d.pages[0].id]||[])}catch{}}
@@ -3694,19 +3695,25 @@ const PD_ZOOMOK=typeof CSS!=='undefined'&&CSS.supports&&CSS.supports('zoom','2')
 function pdSetRaster(){if(!PD_ZOOMOK){pdReraster();return}if(PD.zr===PD.z)return;const zm=$('#pdStack .pd-zl');if(!zm)return;zm.style.zoom=PD.z;PD.zr=PD.z;pdApply()}
 function pdApply(){PD.raf=0;const st=$('#pdStack');if(!st||!PD.doc)return;pdClamp();const zr=PD_ZOOMOK&&PD.zr||1,k=PD.z/zr,d=pdDpr();
   const tf=Math.abs(k-1)<1e-6?`translate(${Math.round(PD.vx*d)/d}px,${Math.round(PD.vy*d)/d}px)`:`translate(${PD.vx}px,${PD.vy}px) scale(${k})`;
-  if(st.style.transform!==tf){st.style.transform=tf;PD.recheck=0}pdCurPage();pdVisible();pdSelBarPos();pdTBarPos()}
+  if(st.style.transform!==tf){st.style.transform=tf;PD.recheck=0;if(!PD.posT)PD.posT=setTimeout(pdPosSave,600)}pdCurPage();pdVisible();pdSelBarPos();pdTBarPos()}
 const pdApplySoon=()=>{if(!PD.raf)PD.raf=requestAnimationFrame(pdApply)};
 /* An die Breite der aktuellen Seite anpassen (Querformat-Folien dazwischen ragen dann seitlich hinaus) */
 function pdFitWidth(i){const r=pdVR();const narrow=r.width<700;const p=PD.pages[i==null?PD.cur:i];const w=p?p.w:PD.W;
   PD.z=Math.max(.2,Math.min(narrow?3:1.6,(r.width-(narrow?10:56))/w));PD.fitted=true;
   PD.vx=r.width/2-PD.W/2*PD.z;PD.vy=p?-(p.top-PD_GAP)*PD.z:0;pdApply();pdQueueRender()}
+/* Genaue Position (Seite, Versatz in der Seite, Zoom) laufend auf dem Gerät merken, damit sie ein Neuladen der App übersteht.
+   Vorher wurde nur beim Schliessen die Seite gespeichert, nach einem Neuladen landete man darum auf einer alten Seite. */
+function pdPosSave(){clearTimeout(PD.posT);PD.posT=0;if(!PD.doc||!PD.pages.length||!PD.z)return;const yTop=-PD.vy/PD.z;let i=0;for(let k=0;k<PD.pages.length;k++){if(PD.pages[k].top<=yTop)i=k;else break}
+  const p=PD.pages[i];LS.set('pdPos:'+PD.doc.id,{pid:p.id,f:Math.round((yTop-p.top)*10)/10,z:Math.round(PD.z*1e4)/1e4,x:Math.round(PD.vx),fit:!!PD.fitted,t:Date.now()})}
+function pdRestorePos(pos,i){const p=PD.pages[i];pdFitWidth(i);if(!pos.fit&&pos.z>0){PD.z=Math.max(PD_ZMIN,Math.min(PD_ZMAX,pos.z));PD.fitted=false;PD.vx=+pos.x||0}
+  PD.vy=-(p.top+(+pos.f||0))*PD.z;pdApply();pdQueueRender()}
 function pdGoto(i){const p=PD.pages[i];if(!p)return;pdStopMom();PD.vy=-(p.top-PD_GAP)*PD.z;pdApply()}
 function pdZoomAt(nz,sx,sy){nz=Math.max(.25,Math.min(8,nz));const r=pdVR();if(sx===undefined){sx=r.left+r.width/2;sy=r.top+r.height/2}
   const cx=(sx-r.left-PD.vx)/PD.z,cy=(sy-r.top-PD.vy)/PD.z;PD.z=nz;PD.vx=sx-r.left-cx*nz;PD.vy=sy-r.top-cy*nz;PD.fitted=false;
   const zb=$('#pdZoom');if(zb){zb.textContent=Math.round(nz*100)+'%';zb.hidden=false;clearTimeout(PD.zoomT);PD.zoomT=setTimeout(()=>{zb.hidden=true},900)}
   pdApplySoon()}
 function pdCurPage(){const r=pdVR();const cy=(r.height*.4-PD.vy)/PD.z;let i=0;for(let k=0;k<PD.pages.length;k++){if(PD.pages[k].top<=cy)i=k;else break}
-  if(i===PD.cur&&PD._pgShown)return;PD.cur=i;PD._pgShown=1;pdBmUi();const pg=$('#pdPg');if(pg)pg.textContent=`${i+1} / ${PD.pages.length}`;const an=$('#pdAddN');if(an)an.textContent=i+1;
+  if(i===PD.cur&&PD._pgShown)return;PD.cur=i;PD._pgShown=1;if(PD.doc&&PD.doc.lastPage!==i){PD.doc.lastPage=i;clearTimeout(PD.lpT);PD.lpT=setTimeout(()=>{if(PD.doc)pdSaveMeta()},8000)}pdBmUi();const pg=$('#pdPg');if(pg)pg.textContent=`${i+1} / ${PD.pages.length}`;const an=$('#pdAddN');if(an)an.textContent=i+1;
   const side=$('#pdSide');if(side){side.querySelectorAll('.pd-th.on').forEach(x=>x.classList.remove('on'));const th=side.querySelector(`.pd-th[data-i="${i}"]`);if(th){th.classList.add('on');if(PD.thumbs){const sr=side.getBoundingClientRect(),tr=th.getBoundingClientRect();if(tr.top<sr.top||tr.bottom>sr.bottom)th.scrollIntoView({block:'nearest'})}}}}
 /* Nur sichtbare Seiten als Bild rendern, weiter entfernte wieder freigeben (Speicher auf dem iPad) */
 function pdVisible(){const r=pdVR();const y0=-PD.vy/PD.z,y1=(r.height-PD.vy)/PD.z,m=r.height/PD.z;
@@ -4134,7 +4141,7 @@ function pdBind(){
   side.addEventListener('touchmove',e=>{if(PD.thDrag&&PD.thDrag.on)e.preventDefault()},{passive:false});
   side.addEventListener('contextmenu',e=>{if(PD.thDrag)e.preventDefault()});
   side.addEventListener('click',e=>{if(PD.thSwallow){PD.thSwallow=false;e.stopPropagation();e.preventDefault()}},true);
-  PD.ro=new ResizeObserver(()=>{PD.vr=null;if(!PD.doc)return;if(PD.fitted)pdFitWidth(PD.cur);else pdApply()});PD.ro.observe(v);
+  PD.ro=new ResizeObserver(()=>{PD.vr=null;if(!PD.doc)return;if(PD.fitted){const yTop=-PD.vy/PD.z;pdFitWidth(PD.cur);PD.vy=-yTop*PD.z;pdApply()}else pdApply()});PD.ro.observe(v);
   v.addEventListener('wheel',e=>{e.preventDefault();pdStopMom();
     if(e.ctrlKey||e.metaKey)pdZoomAt(PD.z*Math.exp(-e.deltaY*(e.deltaMode===1?.05:.006)),e.clientX,e.clientY);
     else{const k=e.deltaMode===1?32:1;PD.vx-=(e.shiftKey&&!e.deltaX?e.deltaY:e.deltaX)*k;PD.vy-=(e.shiftKey&&!e.deltaX?0:e.deltaY)*k;pdApplySoon()}},{passive:false});
@@ -4484,8 +4491,8 @@ window.addEventListener('keydown',e=>{
   if(hit)e.preventDefault();
   e.stopImmediatePropagation();
 },true);
-window.addEventListener('pagehide',()=>{if(PD.doc)pdFlush()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&PD.doc)pdFlush()});
+window.addEventListener('pagehide',()=>{if(PD.doc){pdPosSave();pdFlush()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&PD.doc){pdPosSave();pdFlush()}});
 (()=>{const i=document.createElement('input');i.type='file';i.id='pd-file';i.accept='application/pdf,.pdf';i.multiple=true;i.hidden=true;document.body.appendChild(i)})();
 
 /* ---------- Konto und Synchronisation (Supabase) ----------
