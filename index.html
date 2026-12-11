@@ -7,7 +7,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Studienplaner">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#4f46e5">
+<meta name="theme-color" content="#f4f2ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0c10" media="(prefers-color-scheme: dark)">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32">
@@ -2820,6 +2821,15 @@ function vLernzeit(){
   </div>`;
 }
 
+/* Home-Bildschirm-App: in Safari bleibt die Browserleiste oben stehen (iPad wie Mac). Als Web-App vom Home-Bildschirm gestartet läuft der Studienplaner im Vollbild. */
+function isStandalone(){try{return !!(navigator.standalone||matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches)}catch{return false}}
+function isAppleTouch(){return /iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)}
+function canInstall(){return !!document.querySelector('link[rel="manifest"]')&&!isStandalone()}
+function appHintSection(){
+  if(!canInstall())return '';
+  const t=isAppleTouch()?`<ol class="hint" style="margin:6px 0 0;padding-left:20px;line-height:1.6"><li>In Safari auf <b>Teilen</b> tippen (Quadrat mit Pfeil, oben rechts bzw. im Menü <b>⋯</b>).</li><li><b>Zum Home-Bildschirm</b> wählen und <b>Als Web-App öffnen</b> eingeschaltet lassen.</li><li>Den Studienplaner ab jetzt über das neue Symbol auf dem Home-Bildschirm öffnen.</li></ol>`
+    :`<p class="hint">Auf dem Mac in Safari: <b>Ablage › Zum Dock hinzufügen</b>. In Chrome/Edge: Symbol <b>Installieren</b> in der Adressleiste. Dann öffnet der Studienplaner in einem eigenen Fenster ohne Adress- und Tableiste.</p>`;
+  return `<section class="card card-pad section"><h2>Als App ohne Browserleiste</h2><p class="hint">Im Browser bleibt oben die Leiste mit Adresse und Tabs stehen. Als App gestartet ist sie weg und du hast den ganzen Bildschirm.</p>${t}</section>`}
 function vSettings(){
   const counts=COLS.filter(c=>c!=='cal'&&c!=='pdfink').map(c=>`${S[c].length} ${({modules:'Module',tasks:'Aufträge',grades:'Noten',notes:'Notizen',lessons:'Lektionen',sessions:'Lerneinheiten',boards:'Whiteboard-Teile',media:'Bilder',reviews:'Kartenstände',files:'Dateien',pdfs:'PDFs'})[c]}`).join(' · ')+` · ${calAll().length} Kalendertermine`;
   return `<div class="head"><div><span class="eyebrow">Studienplaner</span><h1>Einstellungen</h1></div></div>
@@ -2829,6 +2839,7 @@ function vSettings(){
         <p class="hint">Voreingestellt sind übliche HF-Regeln. Passe sie an dein Reglement an.</p>
         <div class="row2"><div class="field"><label for="rnd">Modulnote runden auf</label><select id="rnd"><option value="0.1">Zehntel (4.3)</option><option value="0.5">Halbe (4.5)</option><option value="exakt">nicht runden</option></select></div>
         <div class="field"><label for="pss">Genügend ab</label><input id="pss" type="number" min="1" max="6" step="0.1" value="${pass()}"></div></div></section>
+      ${appHintSection()}
       ${calSection()}
       ${calMapSection()}
       <section class="card card-pad section"><h2>Persönlich</h2>
@@ -4604,6 +4615,7 @@ document.addEventListener('click',async e=>{
 /* ---------- Start ---------- */
 (function(){const h=(location.hash||'').slice(1);if(VIEWS.includes(h))UI.view=h})();
 render();
+setTimeout(()=>{if(isAppleTouch()&&canInstall()&&!LS.get('appHint',false)){toast('Tipp: Über Teilen › Zum Home-Bildschirm öffnet der Studienplaner als App, ohne Safari-Leiste oben. Anleitung unter Einstellungen.');LS.set('appHint',true)}},6000);
 (async()=>{
   try{db=await window.claude?.use?.('db')}catch{db=null}
   if(!db&&clAvailable()&&!LS.get('cloudOff',false)){db=await clGate();render()}
