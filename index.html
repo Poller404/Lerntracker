@@ -6139,7 +6139,7 @@ const SUP={'⁰':'0','¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','�
 /* Buchstaben mit Sonderbedeutung in math.js (i = imaginär, e = Euler) werden umbenannt */
 const VMAP={i:'v_i',e:'v_e',E:'v_E'};const VBACK={v_i:'i',v_e:'e',v_E:'E'};
 /* Texterkennung von Scans liefert oft ähnlich aussehende Zeichen aus anderen Schriften (kyrillisch У statt y) oder kursive Mathe-Buchstaben */
-const HOMO={'∗':'*','⁎':'*','✱':'*','⋆':'*','⨯':'*','✕':'*','✖':'*','∙':'*','⋅':'*','•':'*','‒':'-','―':'-','﹣':'-','⨸':'/','➗':'/','а':'a','в':'b','е':'e','к':'k','м':'m','н':'n','о':'o','р':'p','с':'c','т':'t','у':'y','х':'x','ь':'b','ј':'j','і':'i','ѕ':'s','А':'A','В':'B','Е':'E','К':'K','М':'M','Н':'H','О':'O','Р':'P','С':'C','Т':'T','У':'y','Х':'x','α':'a','β':'b','γ':'y','ε':'e','ι':'i','κ':'k','ν':'v','ο':'o','ρ':'p','τ':'t','υ':'u','χ':'x','ω':'w','Χ':'X','ı':'i','ℓ':'l','ʏ':'y','×':'*','∶':':','⁄':'/','∕':'/','—':'-'};
+const HOMO={'٭':'*','⁂':'*','⊛':'*','✲':'*','✳':'*','✴':'*','✵':'*','✶':'*','✷':'*','✸':'*','✹':'*','✺':'*','✻':'*','✼':'*','✽':'*','❋':'*','✢':'*','✣':'*','✤':'*','✥':'*','★':'*','☆':'*','⋇':'*','⨉':'*','·':'*','∗':'*','⁎':'*','✱':'*','⋆':'*','⨯':'*','✕':'*','✖':'*','∙':'*','⋅':'*','•':'*','‒':'-','―':'-','﹣':'-','⨸':'/','➗':'/','а':'a','в':'b','е':'e','к':'k','м':'m','н':'n','о':'o','р':'p','с':'c','т':'t','у':'y','х':'x','ь':'b','ј':'j','і':'i','ѕ':'s','А':'A','В':'B','Е':'E','К':'K','М':'M','Н':'H','О':'O','Р':'P','С':'C','Т':'T','У':'y','Х':'x','α':'a','β':'b','γ':'y','ε':'e','ι':'i','κ':'k','ν':'v','ο':'o','ρ':'p','τ':'t','υ':'u','χ':'x','ω':'w','Χ':'X','ı':'i','ℓ':'l','ʏ':'y','×':'*','∶':':','⁄':'/','∕':'/','—':'-'};
 const HOMO_RE=new RegExp('['+Object.keys(HOMO).join('')+']','g');
 const deHomo=s=>String(s||'').replace(/[\u00BC-\u00BE\u2150-\u215E]/g,m=>'('+m.normalize('NFKC').replace('\u2044','/')+')').replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+/g,m=>'\u0001'+m+'\u0002').split(/(\u0001[^\u0002]*\u0002)/).map(x=>x[0]==='\u0001'?x.slice(1,-1):x.normalize('NFKC')).join('').replace(HOMO_RE,c=>HOMO[c]);
 function norm(s){return deHomo(s).replace(/[\u00AD\u200B-\u200F\u2060\uFEFF]/g,'').replace(/(^|[^\d.,])(\d+)\s+(\d+)\s*\/\s*(\d+)(?![\d.])/g,'$1($2+$3/$4)')
@@ -6163,7 +6163,10 @@ function toMath(src){const s=norm(src);const out=[];let i=0;const T=(k,v)=>out.p
       i=j;continue}
     if('+-*/^()'.includes(c)){T(c==='('||c===')'?c:'op',c);i++;continue}
     if(c==='='){T('eq','=');i++;continue}
-    throw new Error(`Zeichen «${c}» verstehe ich nicht`)}
+    /* Unbekanntes Symbol zwischen zwei Werten (z. B. ein Malzeichen aus einer Sonderschrift des PDFs): als Mal lesen */
+    {const pv=out[out.length-1],nx=s.slice(i+1).trimStart()[0];
+      if(/[\p{Sm}\p{So}\p{Co}\p{Po}]/u.test(c)&&pv&&(pv.k==='num'||pv.k==='var'||pv.k===')')&&nx&&/[\w(.äöüÄÖÜ√]/.test(nx)){T('op','*');i++;continue}}
+    throw new Error(`Zeichen «${c}» (U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4,'0')}) verstehe ich nicht`)}
   /* fehlende Malpunkte als eigenes Token «imp» */
   const tk=[];let prev=null;
   for(const t of out){const valEnd=prev&&(prev.k==='num'||prev.k==='var'||prev.k===')');const valStart=t.k==='num'||t.k==='var'||t.k==='fn'||t.k==='(';
