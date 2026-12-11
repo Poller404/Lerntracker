@@ -5743,7 +5743,7 @@ function order(q){const cx=q.reduce((s,p)=>s+p[0],0)/4,cy=q.reduce((s,p)=>s+p[1]
   let k=0;for(let i=1;i<4;i++)if(s[i][0]+s[i][1]<s[k][0]+s[k][1])k=i;return [0,1,2,3].map(i=>s[(k+i)%4].slice())}
 function angOk(q){for(let i=0;i<4;i++){const a=q[(i+3)%4],b=q[i],c=q[(i+1)%4];const v1=[a[0]-b[0],a[1]-b[1]],v2=[c[0]-b[0],c[1]-b[1]];const cos=(v1[0]*v2[0]+v1[1]*v2[1])/(Math.hypot(...v1)*Math.hypot(...v2)||1);if(Math.abs(cos)>.72)return false}return true}
 /* Erkennt das Blatt in einem Bild (Video, Canvas, Bild). Liefert 4 Ecken in Quellpixeln oder null. */
-function detect(src,sw,sh,max){max=max||240;const k=Math.min(1,max/Math.max(sw,sh));const w=Math.max(8,Math.round(sw*k)),h=Math.max(8,Math.round(sh*k));
+function detectBlob(src,sw,sh,max){max=max||240;const k=Math.min(1,max/Math.max(sw,sh));const w=Math.max(8,Math.round(sw*k)),h=Math.max(8,Math.round(sh*k));
   const c=detect.c||(detect.c=mkCanvas(1,1));if(c.width!==w||c.height!==h){c.width=w;c.height=h}const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,0,0,w,h);
   const d=x.getImageData(0,0,w,h).data;const N=w*h;const L=new Float32Array(N),R=new Float32Array(N),G=new Float32Array(N),B=new Float32Array(N);
   for(let i=0,j=0;i<N;i++,j+=4){R[i]=d[j];G[i]=d[j+1];B[i]=d[j+2]}blur3(R,w,h,2);blur3(G,w,h,2);blur3(B,w,h,2);for(let i=0;i<N;i++)L[i]=.299*R[i]+.587*G[i]+.114*B[i];
@@ -5762,18 +5762,70 @@ function detect(src,sw,sh,max){max=max||240;const k=Math.min(1,max/Math.max(sw,s
       const hu=simplify(hull(pts),.6);const q=maxQuad(hu);if(!q)continue;const qa=polyA(q);const frac=qa/N,fill=cnt/qa;
       if(frac<.1||frac>.985||fill<.8)continue;const oq=order(q);if(!angOk(oq))continue;const sc=frac*Math.pow(Math.min(1,fill),6);if(sc>bs){bs=sc;best=oq}}}
   return best?best.map(p=>[p[0]/k,p[1]/k]):null}
-/* Kanten genauer setzen: entlang jeder Seite nach dem stärksten Helligkeitssprung suchen und eine Gerade einpassen */
-function refine(src,sw,sh,q){try{const k=Math.min(1,1100/Math.max(sw,sh));const w=Math.round(sw*k),h=Math.round(sh*k);const c=mkCanvas(w,h);const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,0,0,w,h);
+/* Erkennt das Blatt über seine Kanten (Hough-Geraden): robust bei hellem Tisch, Schatten und angeschnittenen Ecken. */
+function detectEdges(src,sw,sh,max){const k=Math.min(1,max/Math.max(sw,sh));const w=Math.max(16,Math.round(sw*k)),h=Math.max(16,Math.round(sh*k));
+  const c=detectEdges.c||(detectEdges.c=mkCanvas(1,1));if(c.width!==w||c.height!==h){c.width=w;c.height=h}const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,0,0,w,h);
+  const d=x.getImageData(0,0,w,h).data;const N=w*h;const ch=[new Float32Array(N),new Float32Array(N),new Float32Array(N)];
+  for(let i=0,j=0;i<N;i++,j+=4){ch[0][i]=d[j];ch[1][i]=d[j+1];ch[2][i]=d[j+2]}for(const a of ch)blur3(a,w,h,1);
+  const M=new Float32Array(N),GX=new Float32Array(N),GY=new Float32Array(N);
+  for(let y=1;y<h-1;y++)for(let xx=1;xx<w-1;xx++){const i=y*w+xx;let bm=0,bx=0,by=0;for(const a of ch){
+    const gx=(a[i-w+1]+2*a[i+1]+a[i+w+1])-(a[i-w-1]+2*a[i-1]+a[i+w-1]),gy=(a[i+w-1]+2*a[i+w]+a[i+w+1])-(a[i-w-1]+2*a[i-w]+a[i-w+1]);const m=gx*gx+gy*gy;if(m>bm){bm=m;bx=gx;by=gy}}
+    M[i]=Math.sqrt(bm);GX[i]=bx;GY[i]=by}
+  /* dünne Kanten (Non-Maximum-Suppression) */
+  const E=new Uint8Array(N);const TH=22;
+  for(let y=2;y<h-2;y++)for(let xx=2;xx<w-2;xx++){const i=y*w+xx;const m=M[i];if(m<TH)continue;const ax=Math.abs(GX[i]),ay=Math.abs(GY[i]);let o;
+    if(ay<ax*.414)o=1;else if(ax<ay*.414)o=w;else o=(GX[i]*GY[i]>0)?w+1:w-1;if(m>=M[i-o]&&m>=M[i+o])E[i]=1}
+  /* Hough: jede Kante stimmt nur für Winkel nahe ihrer Gradientenrichtung */
+  const D=Math.ceil(Math.hypot(w,h)),NR=2*D+1,NT=180;const acc=new Float32Array(NT*NR);const cs=new Float32Array(NT),sn=new Float32Array(NT);for(let t=0;t<NT;t++){cs[t]=Math.cos(t*Math.PI/180);sn[t]=Math.sin(t*Math.PI/180)}
+  for(let y=2;y<h-2;y++)for(let xx=2;xx<w-2;xx++){const i=y*w+xx;if(!E[i])continue;let a=Math.atan2(GY[i],GX[i])*180/Math.PI;if(a<0)a+=180;const t0=Math.round(a);
+    for(let dt=-3;dt<=3;dt++){const t=((t0+dt)%NT+NT)%NT;const r=Math.round(xx*cs[t]+y*sn[t])+D;acc[t*NR+r]+=1}}
+  const minV=Math.max(12,.12*Math.min(w,h));const peaks=[];
+  for(let t=0;t<NT;t++)for(let r=0;r<NR;r++){const v=acc[t*NR+r];if(v<minV)continue;let ok=true;
+    for(let dt=-2;dt<=2&&ok;dt++){const tt=t+dt;let t2=tt,r2s=1;if(tt<0){t2=tt+NT;r2s=-1}else if(tt>=NT){t2=tt-NT;r2s=-1}
+      for(let dr=-3;dr<=3;dr++){if(!dt&&!dr)continue;const rr=r2s>0?r+dr:2*D-r+dr;if(rr<0||rr>=NR)continue;const u=acc[t2*NR+rr];if(u>v||(u===v&&(dt<0||(dt===0&&dr<0)))){ok=false;break}}}
+    if(ok)peaks.push({t,r:r-D,v})}
+  peaks.sort((a,b)=>b.v-a.v);let L=peaks.slice(0,140);if(L.length<4)return null;
+  /* Unterstützung entlang jeder Geraden vorberechnen (Präfixsummen, getrennt nach Helligkeitsrichtung) */
+  for(const l of L){const nx=cs[l.t],ny=sn[l.t];l.nx=nx;l.ny=ny;l.dx=-ny;l.dy=nx;l.x0=nx*l.r;l.y0=ny*l.r;const n=2*D+1;l.pp=new Uint16Array(n+1);l.pm=new Uint16Array(n+1);l.pin=new Uint16Array(n+1);
+    for(let s=0;s<n;s++){const px=l.x0+l.dx*(s-D),py=l.y0+l.dy*(s-D);let inn=0,p=0,m=0;
+      if(px>=3&&py>=3&&px<w-3&&py<h-3){inn=1;for(let o=-1.5;o<=1.5;o+=1){const qx=Math.round(px+nx*o),qy=Math.round(py+ny*o);const i=qy*w+qx;if(!E[i]&&M[i]<TH*1.5)continue;
+        const g=Math.hypot(GX[i],GY[i])||1;const dot=(GX[i]*nx+GY[i]*ny)/g;if(dot>.94){p=1}else if(dot<-.94){m=1}}}
+      l.pp[s+1]=l.pp[s]+p;l.pm[s+1]=l.pm[s]+m;l.pin[s+1]=l.pin[s]+inn}
+    l.eff=Math.max(l.pp[n],l.pm[n])}
+  /* Geraden mit wechselnder Helligkeitsrichtung (Muster, Karos) zählen weniger */
+  L.sort((a,b)=>b.eff-a.eff);L=L.slice(0,24);
+  const ang=(a,b)=>{const dd=Math.abs(a.t-b.t)%180;return Math.min(dd,180-dd)};
+  const X=(a,b)=>{const det=a.nx*b.ny-a.ny*b.nx;if(Math.abs(det)<1e-6)return null;return [(a.r*b.ny-b.r*a.ny)/det,(a.nx*b.r-b.nx*a.r)/det]};
+  const par=(l,p)=>(p[0]-l.x0)*l.dx+(p[1]-l.y0)*l.dy+D;
+  const side=(l,p,q)=>{let s0=Math.round(par(l,p)),s1=Math.round(par(l,q));if(s0>s1){const z=s0;s0=s1;s1=z}s0=clamp(s0,0,2*D+1);s1=clamp(s1,0,2*D+1);const len=Math.max(1,s1-s0);
+    const inn=l.pin[s1]-l.pin[s0],sp=l.pp[s1]-l.pp[s0],sm=l.pm[s1]-l.pm[s0];return {len,inn,cov:Math.max(sp,sm)/Math.max(1,inn),sup:Math.max(sp,sm)}};
+  const pairs=[];for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++)if(ang(L[i],L[j])<32)pairs.push([L[i],L[j]]);
+  let best=null,bs=0;const area=w*h,mnd=Math.min(w,h);
+  for(let a=0;a<pairs.length;a++)for(let b=a+1;b<pairs.length;b++){const [l1,l2]=pairs[a],[l3,l4]=pairs[b];if(l1===l3||l1===l4||l2===l3||l2===l4)continue;if(ang(l1,l3)<50||ang(l1,l4)<50||ang(l2,l3)<50||ang(l2,l4)<50)continue;
+    const q=[X(l1,l3),X(l1,l4),X(l2,l4),X(l2,l3)];if(q.some(p=>!p||p[0]<-.3*w||p[0]>1.3*w||p[1]<-.3*h||p[1]>1.3*h))continue;
+    let sg=0,cv=true;for(let i=0;i<4;i++){const cr=cross(q[i],q[(i+1)%4],q[(i+2)%4]);if(!sg)sg=Math.sign(cr);else if(Math.sign(cr)!==sg){cv=false;break}}if(!cv)continue;
+    const qa=polyA(q);if(qa<.12*area)continue;
+    const S=[side(l1,q[0],q[1]),side(l4,q[1],q[2]),side(l2,q[2],q[3]),side(l3,q[3],q[0])];
+    let tot=0,inn=0,len=0,mc=1,ok=true;for(const s of S){len+=s.len;inn+=s.inn;tot+=s.sup;if(s.inn>=.08*mnd){mc=Math.min(mc,s.cov)}else if(s.inn>3){ok=false}}
+    if(!ok||inn<.55*len||mc<.3)continue;const avg=tot/Math.max(1,inn);if(avg<.55)continue;
+    const sc=tot*(.3+.7*mc)*avg*avg;if(sc>bs){bs=sc;best=q}}
+  return best?order(best).map(p=>[p[0]/k,p[1]/k]):null}
+function detect(src,sw,sh,max){max=max||240;let q=null;try{q=detectEdges(src,sw,sh,360)}catch(e){}if(q)return q;try{return detectBlob(src,sw,sh,max)}catch(e){return null}}
+/* Kanten genauer setzen: entlang jeder Seite den Helligkeitssprung mit gleichbleibender Richtung suchen und eine Gerade einpassen */
+function refine(src,sw,sh,q){try{const k=Math.min(1,1400/Math.max(sw,sh));const w=Math.round(sw*k),h=Math.round(sh*k);const c=mkCanvas(w,h);const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,0,0,w,h);
   const d=x.getImageData(0,0,w,h).data;const L=new Float32Array(w*h);for(let i=0,j=0;i<L.length;i++,j+=4)L[i]=.299*d[j]+.587*d[j+1]+.114*d[j+2];blur3(L,w,h,1);c.width=c.height=0;
-  const at=(px,py)=>{px=clamp(px,0,w-1.001);py=clamp(py,0,h-1.001);const x0=px|0,y0=py|0,fx=px-x0,fy=py-y0,i=y0*w+x0;return (L[i]*(1-fx)+L[i+1]*fx)*(1-fy)+(L[i+w]*(1-fx)+L[i+w+1]*fx)*fy};
-  const P=q.map(p=>[p[0]*k,p[1]*k]);const cx=P.reduce((s,p)=>s+p[0],0)/4,cy=P.reduce((s,p)=>s+p[1],0)/4;const Rr=Math.max(5,Math.round(Math.max(w,h)*.018));const lines=[];
+  const at=(px,py)=>{const x0=px|0,y0=py|0,fx=px-x0,fy=py-y0,i=y0*w+x0;return (L[i]*(1-fx)+L[i+1]*fx)*(1-fy)+(L[i+w]*(1-fx)+L[i+w+1]*fx)*fy};
+  const P=q.map(p=>[p[0]*k,p[1]*k]);const cx=P.reduce((s,p)=>s+p[0],0)/4,cy=P.reduce((s,p)=>s+p[1],0)/4;const Rr=Math.max(5,Math.round(Math.max(w,h)*.008));const lines=[];
   for(let e=0;e<4;e++){const a=P[e],b=P[(e+1)%4];const len=dist(a,b);const tx=(b[0]-a[0])/len,ty=(b[1]-a[1])/len;let nx=-ty,ny=tx;const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;if((mx+nx-cx)**2+(my+ny-cy)**2<(mx-cx)**2+(my-cy)**2){nx=-nx;ny=-ny}
-    const pts=[];for(let s=1;s<=28;s++){const t=.06+.88*s/29;const px=a[0]+(b[0]-a[0])*t,py=a[1]+(b[1]-a[1])*t;let bv=0,bd=0;
-      for(let dd=-Rr;dd<=Rr;dd+=.5){const g=at(px+(dd-1)*nx,py+(dd-1)*ny)-at(px+(dd+1)*nx,py+(dd+1)*ny);const gg=Math.abs(g);if(gg>bv){bv=gg;bd=dd}}
-      if(bv>10)pts.push([px+bd*nx,py+bd*ny])}
+    const prof=[];for(let s=1;s<=40;s++){const t=.04+.92*s/41;const px=a[0]+(b[0]-a[0])*t,py=a[1]+(b[1]-a[1])*t;const row=[];let ok=true;
+      for(let dd=-Rr;dd<=Rr;dd+=.5){const x1=px+(dd-1)*nx,y1=py+(dd-1)*ny,x2=px+(dd+1)*nx,y2=py+(dd+1)*ny;if(Math.min(x1,x2)<1||Math.min(y1,y2)<1||Math.max(x1,x2)>w-2||Math.max(y1,y2)>h-2){ok=false;break}row.push([dd,at(x2,y2)-at(x1,y1)])}
+      if(ok)prof.push({px,py,row})}
+    /* Vorzeichen: nach aussen dunkler oder heller? Mehrheit entscheidet */
+    let pos=0,neg=0;for(const p of prof){let mx2=0,mn2=0;for(const [,g] of p.row){if(g>mx2)mx2=g;if(g<mn2)mn2=g}pos+=mx2;neg-=mn2}const sg=pos>=neg?1:-1;
+    const pts=[];for(const p of prof){let bv=0,bd=0;for(const [dd,g] of p.row){const v=sg*g-Math.abs(dd)*.3;if(v>bv){bv=v;bd=dd}}if(bv>6)pts.push([p.px+bd*nx,p.py+bd*ny])}
     if(pts.length<8){lines.push(null);continue}
-    let fit=fitLine(pts);for(let it=0;it<2;it++){const r=pts.filter(p=>Math.abs((p[0]-fit.x)*fit.nx+(p[1]-fit.y)*fit.ny)<1.6);if(r.length<6)break;fit=fitLine(r)}lines.push(fit)}
-  const out=[];for(let i=0;i<4;i++){const l1=lines[(i+3)%4],l2=lines[i];let p=P[i];if(l1&&l2){const ip=inter(l1,l2);if(ip&&dist(ip,p)<Rr*2)p=ip}out.push([clamp(p[0]/k,0,sw),clamp(p[1]/k,0,sh)])}
+    let fit=fitLine(pts);for(let it=0;it<3;it++){const r=pts.filter(p=>Math.abs((p[0]-fit.x)*fit.nx+(p[1]-fit.y)*fit.ny)<(it?1.2:2.5));if(r.length<6)break;fit=fitLine(r)}lines.push(fit)}
+  const out=[];for(let i=0;i<4;i++){const l1=lines[(i+3)%4],l2=lines[i];let p=P[i];if(l1&&l2){const ip=inter(l1,l2);if(ip&&dist(ip,p)<Rr*2.5)p=ip}out.push([p[0]/k,p[1]/k])}
   return out}catch(e){return q}}
 function fitLine(p){const n=p.length;let mx=0,my=0;for(const q of p){mx+=q[0];my+=q[1]}mx/=n;my/=n;let sxx=0,sxy=0,syy=0;for(const q of p){const dx=q[0]-mx,dy=q[1]-my;sxx+=dx*dx;sxy+=dx*dy;syy+=dy*dy}
   const th=.5*Math.atan2(2*sxy,sxx-syy);return {x:mx,y:my,dx:Math.cos(th),dy:Math.sin(th),nx:-Math.sin(th),ny:Math.cos(th)}}
@@ -5787,7 +5839,7 @@ function warp(sd,sw,sh,q,W,H){const [p0,p1,p2,p3]=q;const dx1=p1[0]-p2[0],dx2=p3
   const a=p1[0]-p0[0]+g*p1[0],b=p3[0]-p0[0]+hh*p3[0],c=p0[0],d=p1[1]-p0[1]+g*p1[1],e=p3[1]-p0[1]+hh*p3[1],f=p0[1];
   const out=new ImageData(W,H);const o=out.data;const s=sd;const sw4=sw*4;
   for(let y=0;y<H;y++){const v=.003+.994*(y+.5)/H;for(let x=0;x<W;x++){const u=.003+.994*(x+.5)/W;const z=g*u+hh*v+1;let X=(a*u+b*v+c)/z-.5,Y=(d*u+e*v+f)/z-.5;
-    X=clamp(X,0,sw-1.001);Y=clamp(Y,0,sh-1.001);const x0=X|0,y0=Y|0,fx=X-x0,fy=Y-y0;const i=y0*sw4+x0*4,j=(y*W+x)*4;
+    if(X<-1.5||Y<-1.5||X>sw+.5||Y>sh+.5){const j=(y*W+x)*4;o[j]=o[j+1]=o[j+2]=o[j+3]=255;continue}X=clamp(X,0,sw-1.001);Y=clamp(Y,0,sh-1.001);const x0=X|0,y0=Y|0,fx=X-x0,fy=Y-y0;const i=y0*sw4+x0*4,j=(y*W+x)*4;
     const w00=(1-fx)*(1-fy),w10=fx*(1-fy),w01=(1-fx)*fy,w11=fx*fy;
     o[j]=s[i]*w00+s[i+4]*w10+s[i+sw4]*w01+s[i+sw4+4]*w11;o[j+1]=s[i+1]*w00+s[i+5]*w10+s[i+sw4+1]*w01+s[i+sw4+5]*w11;o[j+2]=s[i+2]*w00+s[i+6]*w10+s[i+sw4+2]*w01+s[i+sw4+6]*w11;o[j+3]=255}}
   return out}
@@ -5826,7 +5878,7 @@ async function renderPage(pg,maxLong){const img=await loadImg(pg.src);const sw=i
   return oc}
 async function preview(pg){const c=await renderPage(pg,1300);const b=await toBlob(c,'image/jpeg',.85);const tk=150/Math.max(c.width,c.height);const t=mkCanvas(c.width*tk,c.height*tk);t.getContext('2d').drawImage(c,0,0,t.width,t.height);
   if(pg.url)URL.revokeObjectURL(pg.url);pg.url=URL.createObjectURL(b);pg.thumb=t.toDataURL('image/jpeg',.7);pg.ow=c.width;pg.oh=c.height;c.width=c.height=t.width=t.height=0}
-window.SCAN_TEST={detect,refine,warp,enhance,outSize,order};
+window.SCAN_TEST={detectEdges,detectBlob,detect,refine,warp,enhance,outSize,order};
 
 /* ---------- Oberfläche ---------- */
 const IC={cam:'<path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.8l1.4-2h6.6l1.4 2h1.8A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/><circle cx="12" cy="12.5" r="3.6"/>',
