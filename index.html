@@ -3645,9 +3645,36 @@ function pdLayout(){
 }
 function pdToLayout(cx,cy){const r=PD.view.getBoundingClientRect();return {x:(cx-r.left-PD.vx)/PD.z,y:(cy-r.top-PD.vy)/PD.z}}
 function pdPageAt(x,y){for(const p of PD.pages)if(y>=p.top&&y<=p.top+p.h&&x>=p.left&&x<=p.left+p.w)return p;return null}
-function pdClamp(){const r=PD.view.getBoundingClientRect();const cw=PD.W*PD.z,ch=PD.H*PD.z;
-  if(cw<=r.width)PD.vx=(r.width-cw)/2;else PD.vx=Math.min(24,Math.max(r.width-cw-24,PD.vx));
-  PD.vy=Math.min(0,Math.max(Math.min(0,r.height-ch),PD.vy))}
+/* Grenzen der Ansicht bei Zoom z. Während einer Fingergeste (PD.free) darf man wie in Safari etwas darüber hinaus ziehen
+   (Gummiband), beim Loslassen federt die Ansicht zurück. */
+function pdBounds(z){const r=PD.view.getBoundingClientRect();const cw=PD.W*z,ch=PD.H*z;const cx=(r.width-cw)/2;
+  return {x0:cw<=r.width?cx:r.width-cw-24,x1:cw<=r.width?cx:24,y0:Math.min(0,r.height-ch),y1:0}}
+const pdRb=(d,c)=>c*(1-1/(d/c+1));
+const pdRub=(v,lo,hi)=>v<lo?lo-pdRb(lo-v,140):v>hi?hi+pdRb(v-hi,140):v;
+const PD_ZMIN=.25,PD_ZMAX=8;
+const pdZsoft=z=>z<PD_ZMIN?PD_ZMIN*Math.pow(z/PD_ZMIN,.3):z>PD_ZMAX?PD_ZMAX*Math.pow(z/PD_ZMAX,.3):z;
+function pdClamp(){if(PD.free)return;const b=pdBounds(PD.z);PD.vx=Math.min(b.x1,Math.max(b.x0,PD.vx));PD.vy=Math.min(b.y1,Math.max(b.y0,PD.vy))}
+/* Zoomstufe «Seitenbreite» für die aktuelle Seite */
+function pdFitZ(){const r=PD.view.getBoundingClientRect();const narrow=r.width<700;const p=PD.pages[PD.cur];const w=p?p.w:PD.W;return Math.max(.2,Math.min(narrow?3:1.6,(r.width-(narrow?10:56))/w))}
+/* Weiche Animation zu Zoom z mit dem Bildschirmpunkt (sx,sy) als Fixpunkt des Layoutpunkts (ax,ay); danach scharf neu rendern */
+function pdAnimTo(z,vx,vy,ms){pdStopMom();const b=pdBounds(z);vx=Math.min(b.x1,Math.max(b.x0,vx));vy=Math.min(b.y1,Math.max(b.y0,vy));
+  const z0=PD.z,x0=PD.vx,y0=PD.vy;if(Math.abs(z-z0)<1e-4&&Math.abs(vx-x0)<.5&&Math.abs(vy-y0)<.5){PD.z=z;PD.vx=vx;PD.vy=vy;pdApply();pdQueueRender();return}
+  const t0=performance.now(),dur=ms||260;PD.free=true;
+  const step=now=>{const k=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-k,3);
+    /* Zoom logarithmisch interpolieren, Verschiebung so, dass der Weg gerade wirkt */
+    PD.z=z0*Math.pow(z/z0,e);PD.vx=x0+(vx-x0)*e;PD.vy=y0+(vy-y0)*e;pdApply();
+    if(k<1&&PD.doc)PD.mom=requestAnimationFrame(step);else{PD.mom=0;PD.free=false;PD.z=z;PD.vx=vx;PD.vy=vy;pdApply();pdQueueRender()}};
+  PD.mom=requestAnimationFrame(step)}
+/* Ziel nach einer Geste: in die Grenzen, Zoom zurück in den erlaubten Bereich, nahe «Seitenbreite» einrasten */
+function pdSettle(sx,sy){const r=PD.view.getBoundingClientRect();if(sx==null){sx=r.left+r.width/2;sy=r.top+r.height/2}
+  let z=Math.max(PD_ZMIN,Math.min(PD_ZMAX,PD.z));const fit=pdFitZ();if(Math.abs(z/fit-1)<.07)z=fit;
+  const ax=(sx-r.left-PD.vx)/PD.z,ay=(sy-r.top-PD.vy)/PD.z;PD.fitted=z===fit;
+  pdAnimTo(z,sx-r.left-ax*z,sy-r.top-ay*z,220)}
+function pdOut(){const b=pdBounds(PD.z);return PD.z<PD_ZMIN||PD.z>PD_ZMAX||PD.vx<b.x0-.5||PD.vx>b.x1+.5||PD.vy<b.y0-.5||PD.vy>b.y1+.5}
+/* Doppeltipp mit dem Finger: hineinzoomen auf die getippte Stelle, nochmals: zurück auf Seitenbreite */
+function pdDoubleTap(sx,sy){const r=PD.view.getBoundingClientRect();const fit=pdFitZ();const ax=(sx-r.left-PD.vx)/PD.z,ay=(sy-r.top-PD.vy)/PD.z;
+  if(PD.z<fit*1.35){const z=Math.min(PD_ZMAX,fit*2.4);PD.fitted=false;pdAnimTo(z,sx-r.left-ax*z,sy-r.top-ay*z,280)}
+  else{PD.fitted=true;pdAnimTo(fit,r.width/2-PD.W/2*fit,sy-r.top-ay*fit,280)}}
 function pdApply(){PD.raf=0;const st=$('#pdStack');if(!st||!PD.doc)return;pdClamp();const tf=`translate(${PD.vx}px,${PD.vy}px) scale(${PD.z})`;
   if(st.style.transform!==tf){st.style.transform=tf;{st.classList.add('moving');clearTimeout(PD.movT);PD.movT=setTimeout(()=>{st.classList.remove('moving')},260)}}pdCurPage();pdVisible();pdSelBarPos();pdTBarPos()}
 const pdApplySoon=()=>{if(!PD.raf)PD.raf=requestAnimationFrame(pdApply)};
@@ -3665,8 +3692,8 @@ function pdCurPage(){const r=PD.view.getBoundingClientRect();const cy=(r.height*
   const side=$('#pdSide');if(side){side.querySelectorAll('.pd-th.on').forEach(x=>x.classList.remove('on'));const th=side.querySelector(`.pd-th[data-i="${i}"]`);if(th){th.classList.add('on');if(PD.thumbs){const sr=side.getBoundingClientRect(),tr=th.getBoundingClientRect();if(tr.top<sr.top||tr.bottom>sr.bottom)th.scrollIntoView({block:'nearest'})}}}}
 /* Nur sichtbare Seiten als Bild rendern, weiter entfernte wieder freigeben (Speicher auf dem iPad) */
 function pdVisible(){const r=PD.view.getBoundingClientRect();const y0=-PD.vy/PD.z,y1=(r.height-PD.vy)/PD.z,m=r.height/PD.z;
-  for(const p of PD.pages){p.vis=p.top+p.h>=y0-m*.5&&p.top<=y1+m*.5;const near=p.top+p.h>=y0-m*2&&p.top<=y1+m*2;if(!p.vis)pdDropDetail(p);if(!near&&p.cv){p.cv.remove();p.cv.width=p.cv.height=0;p.cv=null;p.scale=0}}
-  clearTimeout(PD.renderT);PD.renderT=setTimeout(pdQueueRender,PD.act&&PD.act.kind==='pinch'?350:140)}
+  for(const p of PD.pages){p.vis=p.top+p.h>=y0-m*.8&&p.top<=y1+m*.8;const near=p.top+p.h>=y0-m*2&&p.top<=y1+m*2;if(!p.vis)pdDropDetail(p);if(!near&&p.cv){p.cv.remove();p.cv.width=p.cv.height=0;p.cv=null;p.scale=0}}
+  if(PD.act&&PD.act.kind==='pinch')return;if(!PD.renderT)PD.renderT=setTimeout(()=>{PD.renderT=0;pdQueueRender()},140)}
 /* Schärfe: Jede Seite liegt als Ganzes in Bildschirmauflösung vor (Zoom × Pixeldichte, bis ~8 Megapixel).
    Zoomst du weiter hinein, wird zusätzlich nur der sichtbare Ausschnitt in voller Auflösung gerendert (Detailbild),
    so bleibt kleine Schrift auch bei 400–800 % scharf, ohne dass das iPad zu viel Speicher braucht. */
@@ -3683,7 +3710,7 @@ function pdQueueRender(){if(!PD.pdf||!PD.doc)return;const cur=PD.cur;const want=
   const det=[];for(const p of PD.pages){if(!p.dt)continue;if(!p.vis||want<=p.scale*1.05||!pdVisRect(p,0))pdDropDetail(p)}
   if(!PD.act||PD.act.kind!=='pinch')for(const p of PD.pages)if(p.n&&p.vis&&!base.includes(p)&&pdDetailWant(p))det.push(p);
   PD.queue=[...base.map(p=>({p,k:'b'})),...det.map(p=>({p,k:'d'}))];pdPump()}
-async function pdPump(){if(PD.busy)return;const it=PD.queue.shift();if(!it)return;const p=it.p;PD.busy=true;const doc=PD.doc,pdf=PD.pdf;
+async function pdPump(){if(PD.busy||PD.act&&PD.act.kind==='pinch')return;const it=PD.queue.shift();if(!it)return;const p=it.p;PD.busy=true;const doc=PD.doc,pdf=PD.pdf;
   try{if(it.k==='d'){const s0=pdDetailWant(p);if(s0&&PD.act?.kind!=='pinch'){let v=pdVisRect(p,.25),s=s0;const area=r=>(r.x1-r.x0)*(r.y1-r.y0)*s*s;
         if(area(v)>PD_DETAILPX)v=pdVisRect(p,0);if(area(v)>PD_DETAILPX)s=Math.sqrt(PD_DETAILPX/((v.x1-v.x0)*(v.y1-v.y0)));
         const pg=await pdf.getPage(p.n);const vp=pg.getViewport({scale:s});const c=document.createElement('canvas');c.className='pd-cv pd-dt';
@@ -3836,11 +3863,11 @@ function pdHoldArm(act){clearTimeout(act.hold);if(!PD.hold)return;act.hold=setTi
   if(act.s.hl)return;const sh=pdRecognize(p);if(!sh)return;act.shaped=true;act.s.pts=sh;act.s.sh=1;delete act.s.wm;pdLiveUpd()},600)}
 /* Handballen: Berührungen kurz vor, während und nach dem Pencil oder mit grosser Auflagefläche sind keine Finger.
    Landet der Pencil kurz nach einer Finger-Bewegung, war das der Handballen: die Ansicht springt zurück. */
-const PD_PALM_MS=500,PD_PALM_PX=60;
+const PD_PALM_MS=350,PD_PALM_PX=100;
 function pdIsPalm(e){if(!PD.penSeen)return false;if(performance.now()-PD.penT<PD_PALM_MS)return true;return (e.width||0)>=PD_PALM_PX||(e.height||0)>=PD_PALM_PX}
 function pdPalmUndo(){const g=PD.gest;PD.gest=null;if(!g||!PD.penSeen)return;const now=performance.now();
   if(now-g.t0>1500||(g.end&&now-g.end>600))return;if(g.vx===PD.vx&&g.vy===PD.vy&&g.z===PD.z)return;
-  pdStopMom();PD.vx=g.vx;PD.vy=g.vy;PD.z=g.z;pdApply();pdQueueRender()}
+  pdStopMom();PD.free=false;PD.vx=g.vx;PD.vy=g.vy;PD.z=g.z;pdApply();pdQueueRender()}
 function pdAbort(){const a=PD.act;if(!a)return;clearTimeout(a.hold);if(a.el)a.el.remove();
   if(a.kind==='erase'){for(const pid in a.snaps){PD.ink[pid]=JSON.parse(a.snaps[pid]);pdRenderInk(pid)}}
   if(a.kind==='tsel')pdTselClear();
@@ -4007,10 +4034,13 @@ function pdFindGo(k){const r=PD.found[k];if(!r)return;const p=PD.pages[r.i];if(!
   setTimeout(()=>p.el&&p.el.querySelectorAll('.pd-flash').forEach(x=>x.remove()),2400);
   document.querySelectorAll('#pdFindR .pd-find-it.on').forEach(x=>x.classList.remove('on'));document.querySelector(`#pdFindR [data-k="${k}"]`)?.classList.add('on');
   if(window.innerWidth<700)pdFindToggle(false)}
-function pdMomentum(act){const h=act.hist;if(h.length<2)return;const a=h[0],b=h[h.length-1];const dt=b[2]-a[2];if(dt<=0||performance.now()-b[2]>90)return;
-  let vx=(b[0]-a[0])/dt*16,vy=(b[1]-a[1])/dt*16;if(Math.hypot(vx,vy)<3)return;
-  const step=()=>{vx*=.94;vy*=.94;PD.vx+=vx;PD.vy+=vy;pdApply();if(Math.hypot(vx,vy)>.4&&PD.doc)PD.mom=requestAnimationFrame(step);else{PD.mom=0;pdQueueRender()}};PD.mom=requestAnimationFrame(step)}
-function pdStopMom(){if(PD.mom){cancelAnimationFrame(PD.mom);PD.mom=0}}
+function pdMomentum(act){const h=act.hist;if(!h||h.length<2)return false;const now=performance.now();const b=h[h.length-1];let a=h[0];for(const q of h)if(b[2]-q[2]<=100){a=q;break}
+  const dt=b[2]-a[2];if(dt<=0||now-b[2]>80)return false;let vx=(b[0]-a[0])/dt,vy=(b[1]-a[1])/dt;if(Math.hypot(vx,vy)<.15)return false;
+  const cap=6;const sp=Math.hypot(vx,vy);if(sp>cap){vx*=cap/sp;vy*=cap/sp}
+  let t=now;const step=n=>{const d=Math.min(40,n-t);t=n;PD.vx+=vx*d;PD.vy+=vy*d;const f=Math.pow(.9965,d);vx*=f;vy*=f;
+    const bd=pdBounds(PD.z);if(PD.vx<bd.x0||PD.vx>bd.x1)vx=0;if(PD.vy<bd.y0||PD.vy>bd.y1)vy=0;pdApply();
+    if(Math.hypot(vx,vy)>.02&&PD.doc)PD.mom=requestAnimationFrame(step);else{PD.mom=0;pdQueueRender()}};PD.mom=requestAnimationFrame(step);return true}
+function pdStopMom(){if(PD.mom){cancelAnimationFrame(PD.mom);PD.mom=0}if(PD.free&&!(PD.act&&(PD.act.kind==='pan'||PD.act.kind==='pinch'))){PD.free=false}}
 function pdAddText(p,x,y,ww,fsz){const items=PD.ink[p.id]||(PD.ink[p.id]=[]);const fs=fsz||Math.round(PD_FS[PD.fs]*(p.mr&&x>=p.sw||p.mb&&y>=p.sh?Math.max(1,p.sw/720):1));const w=ww||Math.max(80,Math.min(p.mr&&x>=p.sw?p.w-x-12:320,p.w-x-6));
   PD.txtSnap={pid:p.id,json:JSON.stringify(items)};const it={id:wbUid(),type:'text',x:R2(Math.min(x,p.w-w)),y:R2(Math.max(0,y-fs*.8)),w,fs,c:PD.color,text:''};items.push(it);
   pdRenderInk(p.id,true);const ta=p.el.querySelector(`.pd-t[data-id="${it.id}"] textarea`);if(ta)ta.focus({preventScroll:true})}
@@ -4059,7 +4089,7 @@ function pdBind(){
     if(e.pointerType==='pen'){
       if(!PD.penSeen){PD.penSeen=true;LS.set('wbPen',true);if(!PD.finger)toast('Apple Pencil erkannt: Der Pencil schreibt, mit dem Finger blätterst und zoomst du.')}
       for(const k of Object.keys(PD.ptrs))if(PD.ptrs[k].t==='touch'){PD.palm.add(+k);delete PD.ptrs[k]}
-      pdPalmUndo();if(cur&&(cur.kind==='pan'||cur.kind==='pinch'))PD.act=null}
+      if(cur&&(cur.kind==='pan'||cur.kind==='pinch'))PD.act=null;PD.free=false;pdPalmUndo();pdClamp()}
     if(e.pointerType==='touch'&&!Object.values(PD.ptrs).some(q=>q.t==='touch'))PD.gest={t0:performance.now(),vx:PD.vx,vy:PD.vy,z:PD.z,end:0};
     pdStopMom();
     PD.ptrs[e.pointerId]={x:e.clientX,y:e.clientY,t:e.pointerType};const ids=Object.keys(PD.ptrs);
@@ -4067,7 +4097,8 @@ function pdBind(){
       if(PD.act&&PD.act.kind==='pinch'){PD.act.n=Math.max(PD.act.n,ids.length);return}
       if(ids.length>2)return;
       pdAbort();const a=PD.ptrs[ids[0]],b=PD.ptrs[ids[1]];
-      PD.act={kind:'pinch',d0:Math.max(10,Math.hypot(a.x-b.x,a.y-b.y)),z0:PD.z,mx:(a.x+b.x)/2,my:(a.y+b.y)/2,t0:Date.now(),n:2,travel:0,moved:false};return}
+      const r=PD.view.getBoundingClientRect(),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;PD.free=true;$('#pdStack')?.classList.add('moving');
+      PD.act={kind:'pinch',d0:Math.max(10,Math.hypot(a.x-b.x,a.y-b.y)),z0:PD.z,mx,my,mx0:mx,my0:my,ax:(mx-r.left-PD.vx)/PD.z,ay:(my-r.top-PD.vy)/PD.z,t0:Date.now(),n:2,travel:0,moved:false,hist:[[mx,my,performance.now()]]};return}
     if(ids.length>1)return;
     if(e.target.tagName==='TEXTAREA'&&PD.tool==='text'){delete PD.ptrs[e.pointerId];return}
     if(e.target.closest('#pdSelH')&&PD.sel){const sp=pdPage(PD.sel.pid),b=pdSelBox();if(sp&&b){e.preventDefault();try{v.setPointerCapture(e.pointerId)}catch{}
@@ -4096,7 +4127,12 @@ function pdBind(){
   v.addEventListener('pointermove',e=>{
     const ptr=PD.ptrs[e.pointerId];if(!ptr){if(PD.tool==='erase'&&e.pointerType!=='touch')pdRing(e.clientX,e.clientY);return}ptr.x=e.clientX;ptr.y=e.clientY;const act=PD.act;if(!act)return;
     if(act.kind==='pinch'){const ids=Object.keys(PD.ptrs);if(ids.length<2)return;const a=PD.ptrs[ids[0]],b=PD.ptrs[ids[1]];const d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
-      act.travel+=Math.abs(mx-act.mx)+Math.abs(my-act.my);PD.vx+=mx-act.mx;PD.vy+=my-act.my;act.mx=mx;act.my=my;pdZoomAt(act.z0*d/act.d0,mx,my);if(act.travel>14||Math.abs(d-act.d0)>14)act.moved=true;return}
+      act.travel+=Math.abs(mx-act.mx)+Math.abs(my-act.my);act.mx=mx;act.my=my;if(act.travel>14||Math.abs(d-act.d0)>14)act.moved=true;if(!act.moved)return;
+      const r=PD.view.getBoundingClientRect();const z=pdZsoft(act.z0*d/act.d0);const bd=pdBounds(z);PD.z=z;PD.fitted=false;
+      PD.vx=pdRub(mx-r.left-act.ax*z,bd.x0,bd.x1);PD.vy=pdRub(my-r.top-act.ay*z,bd.y0,bd.y1);
+      act.hist.push([mx,my,performance.now()]);if(act.hist.length>8)act.hist.shift();
+      const zb=$('#pdZoom');if(zb){zb.textContent=Math.round(Math.max(PD_ZMIN,Math.min(PD_ZMAX,z))*100)+'%';zb.hidden=false;clearTimeout(PD.zoomT);PD.zoomT=setTimeout(()=>{zb.hidden=true},900)}
+      pdApplySoon();return}
     if(e.pointerId!==act.id)return;
     const dx=e.clientX-act.sx,dy=e.clientY-act.sy;if(Math.abs(dx)+Math.abs(dy)>4)act.moved=true;
     let evs=e.getCoalescedEvents?e.getCoalescedEvents():[];if(!evs.length)evs=[e];
@@ -4120,11 +4156,15 @@ function pdBind(){
       act.p.el.querySelectorAll('svg path[data-id]').forEach(el=>{if(ids.has(el.dataset.id))el.setAttribute('transform',tr)});const sb=act.p.el.querySelector('.pd-selbox');if(sb)sb.setAttribute('transform',tr);
       act.p.el.querySelectorAll('.pd-t,.pd-im').forEach(el=>{if(!ids.has(el.dataset.id))return;el.style.transformOrigin=`${act.ox-parseFloat(el.style.left)}px ${act.oy-parseFloat(el.style.top)}px`;el.style.transform=`scale(${k})`});
       const h=$('#pdSelH');h.style.left=(PD.vx+(act.p.left+act.ox+(act.cx+5-act.ox)*k)*PD.z)+'px';h.style.top=(PD.vy+(act.p.top+act.oy+(act.cy+5-act.oy)*k)*PD.z)+'px';return}
-    if(act.kind==='pan'){if(act.ptype==='touch'&&PD.penSeen&&!act.go){if(Math.hypot(dx,dy)<10)return;act.go=true}PD.vx=act.vx+dx;PD.vy=act.vy+dy;act.hist.push([e.clientX,e.clientY,performance.now()]);if(act.hist.length>6)act.hist.shift();pdApplySoon()}
+    if(act.kind==='pan'){if(act.ptype==='touch'&&!act.go){if(Math.hypot(dx,dy)<(PD.penSeen?10:5))return;act.go=true;act.sx=e.clientX;act.sy=e.clientY;act.vx=PD.vx;act.vy=PD.vy;PD.free=true;$('#pdStack')?.classList.add('moving');return}
+      const ddx=e.clientX-act.sx,ddy=e.clientY-act.sy;if(act.ptype==='touch'){const bd=pdBounds(PD.z);PD.vx=pdRub(act.vx+ddx,bd.x0,bd.x1);PD.vy=pdRub(act.vy+ddy,bd.y0,bd.y1)}else{PD.vx=act.vx+ddx;PD.vy=act.vy+ddy}act.hist.push([e.clientX,e.clientY,performance.now()]);if(act.hist.length>6)act.hist.shift();pdApplySoon()}
   });
   const end=e=>{
     if(e.pointerType==='pen')PD.penT=performance.now();if(PD.palm.delete(e.pointerId))return;const had=!!PD.ptrs[e.pointerId];delete PD.ptrs[e.pointerId];if(e.pointerType==='touch'&&PD.gest&&!Object.values(PD.ptrs).some(q=>q.t==='touch'))PD.gest.end=performance.now();const act=PD.act;if(!act||!had)return;
-    if(act.kind==='pinch'){if(!Object.keys(PD.ptrs).length){PD.act=null;pdQueueRender();
+    if(act.kind==='pinch'){const left=Object.keys(PD.ptrs);
+      if(left.length===1&&act.moved){const q=PD.ptrs[left[0]];if(q.t==='touch'){PD.act={id:+left[0],ptype:'touch',sx:q.x,sy:q.y,moved:true,go:true,t0:Date.now(),kind:'pan',vx:PD.vx,vy:PD.vy,hist:[[q.x,q.y,performance.now()]],p:null};return}}
+      if(!left.length){PD.act=null;PD.free=false;
+        if(act.moved){if(pdOut()||Math.abs(PD.z/pdFitZ()-1)<.07)pdSettle(act.mx,act.my);else if(!pdMomentum(act))pdQueueRender()}else pdQueueRender();
         if(e.type!=='pointercancel'&&!act.moved&&Date.now()-act.t0<350){const redo=act.n>=3;const ok=pdHistory(redo?1:-1);toast(ok?(redo?'Wiederholt':'Rückgängig'):(redo?'Nichts zum Wiederholen':'Nichts rückgängig zu machen'))}}
       return}
     if(e.pointerId!==act.id)return;PD.act=null;clearTimeout(act.hold);
@@ -4150,8 +4190,10 @@ function pdBind(){
       const set=new Set(PD.sel.ids);pdPushUndo({[act.p.id]:act.snap});
       for(const it of PD.ink[act.p.id]||[])if(set.has(it.id)){if(it.type!=='ink'){it.x=R2(it.x+act.dx);it.y=R2(it.y+act.dy)}else it.pts=it.pts.map((v,i)=>R2(v+(i%2?act.dy:act.dx)))}
       pdRenderInk(act.p.id);pdSelDraw();pdChanged(act.p.id);return}
-    if(act.kind==='pan'){clearTimeout(act.lp);if(act.lpDone)return;
-      if(act.moved){pdMomentum(act);pdQueueRender();return}
+    if(act.kind==='pan'){clearTimeout(act.lp);if(act.lpDone)return;PD.free=false;
+      if(act.moved&&(act.go||act.ptype!=='touch')){if(pdOut())pdSettle();else if(!pdMomentum(act))pdQueueRender();return}
+      if(act.ptype==='touch'&&e.type!=='pointercancel'&&PD.tool!=='text'){const now=performance.now(),lt=PD.lastTap;
+        if(lt&&now-lt.t<320&&Math.hypot(e.clientX-lt.x,e.clientY-lt.y)<36){PD.lastTap=null;pdDoubleTap(e.clientX,e.clientY);return}PD.lastTap={t:now,x:e.clientX,y:e.clientY}}
       if(e.type==='pointercancel')return;
       if(PD.sel){pdSetSel(null);return}
       if(PD.tsel){pdTselClear();return}
