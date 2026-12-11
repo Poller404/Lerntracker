@@ -875,6 +875,7 @@ body.pd-open .fab,body.pd-open .fs-bar{display:none}
 .pd-view.tool-erase{cursor:cell}
 .pd-view.tool-text{cursor:text}
 .pd-stack{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+.pd-zl{position:absolute;left:0;top:0}
 .pd-stack.rr{will-change:auto}
 .pd-cv.pd-dt{inset:auto}
 .pd-favs{display:flex;align-items:center;gap:4px;flex:none;padding:0 2px 0 10px;border-left:1px solid var(--line)}
@@ -3583,7 +3584,7 @@ async function pdOpen(id){
   closeSheet();
   PD.doc=JSON.parse(JSON.stringify(d));delete PD.doc.cover;
   if(!Array.isArray(PD.doc.pages)||!PD.doc.pages.length)PD.doc.pages=[{id:wbUid(),bg:'grid',w:PD_A4[0],h:PD_A4[1]}];
-  PD._pgShown=0;PD.cur=0;PD.outline=null;PD.palm=new Set();PD.gest=null;PD.txt=new Map();PD.found=[];PD.tsel=null;PD.ink=pdInkOf(id);PD.undo=[];PD.redo=[];PD.sel=null;PD.dirty=new Set();PD.pdf=null;PD.missing='';PD.coverDirty=false;PD.act=null;PD.ptrs={};PD.thumbImg=new Map();
+  PD._pgShown=0;PD.cur=0;PD.zr=1;PD.outline=null;PD.palm=new Set();PD.gest=null;PD.txt=new Map();PD.found=[];PD.tsel=null;PD.ink=pdInkOf(id);PD.undo=[];PD.redo=[];PD.sel=null;PD.dirty=new Set();PD.pdf=null;PD.missing='';PD.coverDirty=false;PD.act=null;PD.ptrs={};PD.thumbImg=new Map();
   document.body.classList.add('pd-open');
   let ed=$('#pdEd');if(!ed){ed=document.createElement('div');ed.id='pdEd';ed.className='pd-ed';ed.setAttribute('role','dialog');ed.setAttribute('aria-label','PDF bearbeiten');document.body.appendChild(ed)}
   ed.innerHTML=pdEditorHtml();
@@ -3639,8 +3640,8 @@ function pdLayout(){
   const full=PD.doc.pages.map(p=>{const m=pdMargin(PD.doc,p);return {...p,sw:p.w,sh:p.h,mr:m.mr,mb:m.mb,w:p.w+m.mr,h:p.h+m.mb}});
   let W=0;for(const p of full)W=Math.max(W,p.w);
   PD._pgShown=0;let y=PD_GAP;PD.pages=full.map(p=>{const o={...p,left:(W-p.w)/2,top:y,cv:null,scale:0,el:null};y+=p.h+PD_GAP;return o});PD.W=W;PD.H=y;
-  const st=$('#pdStack');st.style.width=W+'px';st.style.height=y+'px';
-  st.innerHTML=PD.pages.map(p=>`<div class="pd-page${p.n?'':' blank'}${p.n&&PD.missing?' missing':''}" data-pid="${p.id}"${p.n?` data-n="${p.n}" data-miss="PDF-Seite ${p.n}"`:''} style="left:${p.left}px;top:${p.top}px;width:${p.w}px;height:${p.h}px"><div class="pd-imgs"></div><svg class="pd-ink" viewBox="0 0 ${p.w} ${p.h}" preserveAspectRatio="none">${p.n?pdMarginSvg(p):pdBgSvg(p)}<g class="g-hl"></g><g class="g-pen"></g><g class="g-ui"></g></svg><div class="pd-txt"></div></div>`).join('');
+  const st=$('#pdStack');if(!PD.zr)PD.zr=1;
+  st.innerHTML=`<div class="pd-zl" style="width:${W}px;height:${y}px${PD_ZOOMOK?`;zoom:${PD.zr}`:''}">`+PD.pages.map(p=>`<div class="pd-page${p.n?'':' blank'}${p.n&&PD.missing?' missing':''}" data-pid="${p.id}"${p.n?` data-n="${p.n}" data-miss="PDF-Seite ${p.n}"`:''} style="left:${p.left}px;top:${p.top}px;width:${p.w}px;height:${p.h}px"><div class="pd-imgs"></div><svg class="pd-ink" viewBox="0 0 ${p.w} ${p.h}" preserveAspectRatio="none">${p.n?pdMarginSvg(p):pdBgSvg(p)}<g class="g-hl"></g><g class="g-pen"></g><g class="g-ui"></g></svg><div class="pd-txt"></div></div>`).join('')+'</div>';
   for(const p of PD.pages){p.el=st.querySelector(`.pd-page[data-pid="${p.id}"]`);const k=keep[p.id];if(k&&k.n===p.n){p.el.prepend(k.cv);p.cv=k.cv;p.scale=k.scale}pdRenderInk(p.id,true)}
   for(const id in keep)if(!pdPage(id)||!pdPage(id).cv){keep[id].cv.width=keep[id].cv.height=0}
   pdSelDraw();
@@ -3679,8 +3680,14 @@ function pdOut(){const b=pdBounds(PD.z);return PD.z<PD_ZMIN||PD.z>PD_ZMAX||PD.vx
 function pdDoubleTap(sx,sy){const r=pdVR();const fit=pdFitZ();const ax=(sx-r.left-PD.vx)/PD.z,ay=(sy-r.top-PD.vy)/PD.z;
   if(PD.z<fit*1.35){const z=Math.min(PD_ZMAX,fit*2.4);PD.fitted=false;pdAnimTo(z,sx-r.left-ax*z,sy-r.top-ay*z,280)}
   else{PD.fitted=true;pdAnimTo(fit,r.width/2-PD.W/2*fit,sy-r.top-ay*fit,280)}}
-function pdApply(){PD.raf=0;const st=$('#pdStack');if(!st||!PD.doc)return;pdClamp();const tf=`translate(${PD.vx}px,${PD.vy}px) scale(${PD.z})`;
-  if(st.style.transform!==tf)st.style.transform=tf;pdCurPage();pdVisible();pdSelBarPos();pdTBarPos()}
+/* Schärfe auf dem iPad: Im Ruhezustand ist die Seiten-Ebene NICHT skaliert. Die Seiten werden per Layout-Zoom (CSS zoom = PD.zr)
+   in echter Grösse gesetzt, so zeichnet der Browser PDF, Handschrift und Text in voller Geräteauflösung. Nur während einer
+   Zoom-Geste wird die fertige Ebene vorübergehend skaliert (scale(z/zr)); danach wird der Layout-Zoom nachgezogen. */
+const PD_ZOOMOK=typeof CSS!=='undefined'&&CSS.supports&&CSS.supports('zoom','2');
+function pdSetRaster(){if(!PD_ZOOMOK){pdReraster();return}if(PD.zr===PD.z)return;const zm=$('#pdStack .pd-zl');if(!zm)return;zm.style.zoom=PD.z;PD.zr=PD.z;pdApply()}
+function pdApply(){PD.raf=0;const st=$('#pdStack');if(!st||!PD.doc)return;pdClamp();const zr=PD_ZOOMOK&&PD.zr||1,k=PD.z/zr,d=pdDpr();
+  const tf=Math.abs(k-1)<1e-6?`translate(${Math.round(PD.vx*d)/d}px,${Math.round(PD.vy*d)/d}px)`:`translate(${PD.vx}px,${PD.vy}px) scale(${k})`;
+  if(st.style.transform!==tf){st.style.transform=tf;PD.recheck=0}pdCurPage();pdVisible();pdSelBarPos();pdTBarPos()}
 const pdApplySoon=()=>{if(!PD.raf)PD.raf=requestAnimationFrame(pdApply)};
 /* An die Breite der aktuellen Seite anpassen (Querformat-Folien dazwischen ragen dann seitlich hinaus) */
 function pdFitWidth(i){const r=pdVR();const narrow=r.width<700;const p=PD.pages[i==null?PD.cur:i];const w=p?p.w:PD.W;
@@ -3696,7 +3703,7 @@ function pdCurPage(){const r=pdVR();const cy=(r.height*.4-PD.vy)/PD.z;let i=0;fo
   const side=$('#pdSide');if(side){side.querySelectorAll('.pd-th.on').forEach(x=>x.classList.remove('on'));const th=side.querySelector(`.pd-th[data-i="${i}"]`);if(th){th.classList.add('on');if(PD.thumbs){const sr=side.getBoundingClientRect(),tr=th.getBoundingClientRect();if(tr.top<sr.top||tr.bottom>sr.bottom)th.scrollIntoView({block:'nearest'})}}}}
 /* Nur sichtbare Seiten als Bild rendern, weiter entfernte wieder freigeben (Speicher auf dem iPad) */
 function pdVisible(){const r=pdVR();const y0=-PD.vy/PD.z,y1=(r.height-PD.vy)/PD.z,m=r.height/PD.z;
-  for(const p of PD.pages){p.vis=p.top+p.h>=y0-m*.8&&p.top<=y1+m*.8;const near=p.top+p.h>=y0-m*2&&p.top<=y1+m*2;if(!p.vis)pdDropDetail(p);if(!near&&p.cv){p.cv.remove();p.cv.width=p.cv.height=0;p.cv=null;p.scale=0}}
+  for(const p of PD.pages){p.vis=p.top+p.h>=y0-m*.8&&p.top<=y1+m*.8;const near=p.top+p.h>=y0-m*1.5&&p.top<=y1+m*1.5;if(!p.vis)pdDropDetail(p);if(!near&&p.cv){p.cv.remove();p.cv.width=p.cv.height=0;p.cv=null;p.scale=0}}
   if(PD.act&&PD.act.kind==='pinch')return;if(!PD.renderT)PD.renderT=setTimeout(()=>{PD.renderT=0;pdQueueRender()},140)}
 /* Schärfe: Jede Seite liegt als Ganzes in Bildschirmauflösung vor (Zoom × Pixeldichte, bis ~8 Megapixel).
    Zoomst du weiter hinein, wird zusätzlich nur der sichtbare Ausschnitt in voller Auflösung gerendert (Detailbild),
@@ -3716,24 +3723,28 @@ function pdReraster(){const st=$('#pdStack');if(!st||PD.rasterZ===PD.z)return;PD
 function pdQueueRender(){if(!PD.pdf||!PD.doc)return;if(PD.free&&!pdMoving())PD.free=false;
   /* Während der Bewegung nur fehlende Seiten, und zwar schnell in niedriger Auflösung; scharf wird nach dem Anhalten gerendert */
   if(pdMoving()){if(PD.act&&PD.act.kind==='pinch')return;PD.queue=PD.pages.filter(p=>p.n&&p.vis&&!p.cv).map(p=>({p,k:'b',lo:true}));pdPump();return}
-  pdReraster();const cur=PD.cur;const want=PD.z*pdDpr();
+  pdSetRaster();const cur=PD.cur;const want=PD.z*pdDpr();
   const base=PD.pages.filter(p=>{if(!p.n||!p.vis)return false;if(!p.scale)return true;const t=pdTargetScale(p);return p.scale<t*.94||p.scale>t*1.7}).sort((a,b)=>Math.abs(PD.pages.indexOf(a)-cur)-Math.abs(PD.pages.indexOf(b)-cur));
   const det=[];for(const p of PD.pages){if(!p.dt)continue;if(!p.vis||want<=p.scale*1.05||!pdVisRect(p,0))pdDropDetail(p)}
   if(!PD.act||PD.act.kind!=='pinch')for(const p of PD.pages)if(p.n&&p.vis&&!base.includes(p)&&pdDetailWant(p))det.push(p);
   PD.queue=[...base.map(p=>({p,k:'b'})),...det.map(p=>({p,k:'d'}))];pdPump()}
 async function pdPump(){if(PD.busy||PD.act&&PD.act.kind==='pinch')return;if(pdMoving()&&PD.queue[0]&&!PD.queue[0].lo)return;const it=PD.queue.shift();if(!it)return;const p=it.p;PD.busy=true;const doc=PD.doc,pdf=PD.pdf;
-  try{if(it.k==='d'){const s0=pdDetailWant(p);if(s0&&PD.act?.kind!=='pinch'){let v=pdVisRect(p,.25),s=s0;const area=r=>(r.x1-r.x0)*(r.y1-r.y0)*s*s;
-        if(area(v)>PD_DETAILPX)v=pdVisRect(p,0);if(area(v)>PD_DETAILPX)s=Math.sqrt(PD_DETAILPX/((v.x1-v.x0)*(v.y1-v.y0)));
+  try{if(it.k==='d'){const s0=pdDetailWant(p);if(s0&&PD.act?.kind!=='pinch'){let s=s0,v=null;const area=r=>(r.x1-r.x0)*(r.y1-r.y0)*s*s;for(const m of [.3,.15,.05,0]){v=pdVisRect(p,m);if(area(v)<=PD_DETAILPX)break}
+        if(area(v)>PD_DETAILPX)s=Math.sqrt(PD_DETAILPX/((v.x1-v.x0)*(v.y1-v.y0)));
         const pg=await pdf.getPage(p.n);const vp=pg.getViewport({scale:s});const c=document.createElement('canvas');c.className='pd-cv pd-dt';
         c.width=Math.ceil((v.x1-v.x0)*s);c.height=Math.ceil((v.y1-v.y0)*s);c.style.cssText=`left:${v.x0}px;top:${v.y0}px;width:${c.width/s}px;height:${c.height/s}px`;
-        const x=c.getContext('2d',{alpha:false});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+        const x=c.getContext('2d',{alpha:false});if(!x){c.width=c.height=0;pdFreeCanvases();throw 0}x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
         await pg.render({canvasContext:x,viewport:vp,transform:[1,0,0,1,-v.x0*s,-v.y0*s]}).promise;
         if(PD.doc===doc&&p.cv&&p.cv.isConnected&&p.vis){pdDropDetail(p);p.cv.after(c);p.dt={cv:c,s,...v}}else{c.width=c.height=0}}}
     else{const s=it.lo?Math.min(pdTargetScale(p),1.1):pdTargetScale(p);if(it.lo&&p.cv)throw 0;const pg=await pdf.getPage(p.n);const vp=pg.getViewport({scale:s});const c=document.createElement('canvas');c.className='pd-cv';c.style.width=p.sw+'px';c.style.height=p.sh+'px';c.width=Math.ceil(vp.width);c.height=Math.ceil(vp.height);
-      const x=c.getContext('2d',{alpha:false});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:vp}).promise;
+      const x=c.getContext('2d',{alpha:false});if(!x){c.width=c.height=0;pdFreeCanvases();throw 0}x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:vp}).promise;
       if(PD.doc===doc&&p.el&&p.el.isConnected&&p.vis){const old=p.cv;p.el.prepend(c);p.cv=c;p.scale=s;if(old){old.remove();old.width=old.height=0}if(pdDetailWant(p))PD.queue.push({p,k:'d'})}else{c.width=c.height=0}}
   }catch{}
-  PD.busy=false;if(PD.doc===doc)pdPump()}
+  PD.busy=false;if(PD.doc!==doc)return;if(PD.queue.length)return pdPump();
+  /* Sicherheitsnetz: nach dem Anhalten nochmals prüfen, ob alles Sichtbare scharf ist (höchstens 3 Mal hintereinander) */
+  clearTimeout(PD.recheckT);PD.recheckT=setTimeout(()=>{if(PD.doc!==doc||pdMoving()||PD.busy)return;if((PD.recheck||0)<3&&PD.pages.some(q=>q.n&&q.vis&&(!q.cv||q.scale<pdTargetScale(q)*.94||pdDetailWant(q)))){PD.recheck=(PD.recheck||0)+1;pdQueueRender()}},450)}
+/* Speicher knapp (iPad: Canvas-Grenze): Bilder ausserhalb der Ansicht freigeben */
+function pdFreeCanvases(){for(const q of PD.pages){if(!q.vis){pdDropDetail(q);if(q.cv){q.cv.remove();q.cv.width=q.cv.height=0;q.cv=null;q.scale=0}}}}
 
 /* Handschrift einer Seite */
 const pdFill=s=>!!(s.wm&&!s.sh&&!s.hl);
