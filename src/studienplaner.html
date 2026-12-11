@@ -374,6 +374,7 @@ details.menu summary::-webkit-details-marker{display:none}
 .choice.tpl small{color:var(--muted)}
 /* Whiteboard */
 .pane-board{display:flex;flex-direction:column;min-width:0;background:var(--raised);height:min(80vh,920px);min-height:440px}
+.ed-main.pane-board{display:grid;height:auto;min-height:0;background:none}
 .pane-board.full{position:fixed;inset:0;z-index:70;height:auto;min-height:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);background:var(--surface)}
 body.wb-fullscreen{overflow:hidden}
 body.wb-fullscreen .sheet{z-index:80}
@@ -2086,8 +2087,14 @@ function wbMount(nid){
   WB.view=v;WB.cv=v.querySelector('.wb-canvas');WB.svg=v.querySelector('#wbInk');
   wbRenderItems();
   if(!WB.fitted){WB.fitted=true;if(WB.items.length)wbFit(true)}
-  wbApply();wbBind(v);
+  wbApply();wbBind(v);wbFitH();setTimeout(wbFitH,350);
 }
+/* Das Whiteboard in den Notizen füllt die Höhe bis zum unteren Bildschirmrand (vorher fest 72–80 % der Höhe, darunter blieb Platz leer) */
+function wbFitH(){const p=$('#wbPane');if(!p)return;if(p.classList.contains('full')){p.style.height='';return}
+  const top=p.getBoundingClientRect().top+(window.scrollY||0);const vh=(window.visualViewport&&visualViewport.height)||innerHeight;
+  if(top>vh*.6){p.style.height='';return} /* liegt unter dem Text (schmale Ansicht «Beides»): Standardhöhe */
+  p.style.height=Math.max(380,Math.round(vh-top-12))+'px';if(WB.view)wbApply()}
+if(!window.__wbFitH){window.__wbFitH=1;addEventListener('resize',()=>requestAnimationFrame(wbFitH))}
 function wbApply(){
   WB.raf=0;
   if(!WB.cv||!WB.cv.isConnected)return;
@@ -2126,6 +2133,10 @@ function wbFree(p){let g=0;while(g++<40&&WB.items.some(i=>i.type!=='ink'&&Math.a
 function inkPath(p,straight){
   if(p.length<4)return `M${p[0]} ${p[1]}l.01 0`;
   let d=`M${p[0]} ${p[1]}`;
+  /* Kreise und Ellipsen (Formen mit vielen Punkten) als glatte Kurve statt als Vieleck mit sichtbaren Kanten */
+  if(straight&&p.length>=32){const n=p.length/2,cl=Math.hypot(p[0]-p[n*2-2],p[1]-p[n*2-1])<.5,m=(i,j)=>`${(p[i*2]+p[j*2])/2} ${(p[i*2+1]+p[j*2+1])/2}`;
+    if(!cl){for(let i=1;i<n-1;i++)d+=`Q${p[i*2]} ${p[i*2+1]} ${m(i,i+1)}`;return d+`L${p[n*2-2]} ${p[n*2-1]}`}
+    d=`M${m(0,1)}`;for(let i=1;i<n-1;i++)d+=`Q${p[i*2]} ${p[i*2+1]} ${m(i,i+1)}`;return d+`Q${p[0]} ${p[1]} ${m(0,1)}Z`}
   if(straight){for(let i=2;i<p.length;i+=2)d+=`L${p[i]} ${p[i+1]}`;return d}
   for(let i=2;i<p.length-2;i+=2){d+=`Q${p[i]} ${p[i+1]} ${(p[i]+p[i+2])/2} ${(p[i+1]+p[i+3])/2}`}
   return d+`L${p[p.length-2]} ${p[p.length-1]}`;
@@ -2405,6 +2416,7 @@ function wbBind(v){
     const dx=e.clientX-act.sx,dy=e.clientY-act.sy;if(Math.abs(dx)+Math.abs(dy)>4)act.moved=true;
     const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];
     if(act.kind==='ink'){e.preventDefault();const pts=act.s.pts;
+      if(act.shaped){const q=wbToCanvas(e.clientX,e.clientY);const np=shapeDrag(act.sg,q.x,q.y);if(np){act.s.pts=np;wbInkLive()}return}
       if(act.straight){const q=wbToCanvas(e.clientX,e.clientY);let x=q.x,y=q.y;if(e.shiftKey){const s=wbShapePts('line',pts[0],pts[1],x,y,true);x=s[2];y=s[3]}act.s.pts=[pts[0],pts[1],wbR(x),wbR(y)];wbInkLive();return}
       const wm=act.s.wm;
       for(const ev of evs){const q=wbToCanvas(ev.clientX,ev.clientY);const x=wbR(q.x),y=wbR(q.y);if(wm)act.pm=wbPenM(ev,act.pm);
@@ -2478,9 +2490,12 @@ function wbBind(v){
     const text=dt?dt.getData('text'):'';if(text&&text.trim())wbAddText(p,text,false)});
 }
 /* Stift kurz still halten: Strich wird zur geraden Linie (wie in Notizen-Apps auf dem iPad) */
-function wbHoldArm(act){clearTimeout(act.hold);act.hold=setTimeout(()=>{if(WB.act!==act||act.straight)return;const p=act.s.pts;if(p.length<8)return;
-  const x0=p[0],y0=p[1],x1=p[p.length-2],y1=p[p.length-1];if(Math.hypot(x1-x0,y1-y0)*WB.z<30)return;
-  act.straight=true;act.s.pts=[x0,y0,x1,y1];act.s.sh=1;delete act.s.wm;wbInkLive();try{navigator.vibrate&&navigator.vibrate(8)}catch{}},550)}
+function wbHoldArm(act){clearTimeout(act.hold);act.hold=setTimeout(()=>{if(WB.act!==act||act.straight||act.shaped)return;const p=act.s.pts;if(p.length<8)return;
+  const x0=p[0],y0=p[1],x1=p[p.length-2],y1=p[p.length-1],L=Math.hypot(x1-x0,y1-y0);
+  let dev=0;for(let i=2;i<p.length-2;i+=2)dev=Math.max(dev,segDist(p[i],p[i+1],x0,y0,x1,y1));
+  if(L*WB.z>=30&&dev<=L*.14){act.straight=true;act.s.pts=[x0,y0,x1,y1];act.s.sh=1;delete act.s.wm;wbInkLive();return}
+  /* Wie im PDF: Kreis, Ellipse, Rechteck, Dreieck erkennen; danach lässt sich die Form bis zum Loslassen weiterziehen */
+  if(act.s.hl)return;const sh=pdRecognize(p,WB.z);if(!sh)return;act.shaped=true;act.s.pts=sh;act.s.sh=1;delete act.s.wm;act.sg=shapeGrip(sh,x1,y1);wbInkLive()},550)}
 function wbInkLive(pred){const a=WB.act;if(!a||(a.kind!=='ink'&&a.kind!=='shape'))return;const s=a.s,el=a.el;
   const fill=!!(s.wm&&!s.sh&&!s.hl);
   let pts=s.pts,wm=s.wm;if(pred&&pred.length){pts=pts.concat(pred);if(wm)wm=wm.concat(pred.map(()=>wm[wm.length-1]))}
@@ -3225,7 +3240,7 @@ document.addEventListener('click',async e=>{
   else if(act==='wb-stamp'){wbSetTool('select');wbAddText(wbDropPoint(),new Date().toLocaleString('de-CH',{weekday:'short',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})+' – ',true)}
   else if(act==='wb-zoom')wbZoomAt(WB.z*(el.dataset.d==='1'?1.2:1/1.2));
   else if(act==='wb-fit')wbFit();
-  else if(act==='wb-full'){WB.full=!WB.full;const pn=$('#wbPane');if(pn)pn.classList.toggle('full',WB.full);el.textContent=WB.full?'Schliessen':'Vollbild';document.body.classList.toggle('wb-fullscreen',WB.full);requestAnimationFrame(()=>wbApply())}
+  else if(act==='wb-full'){WB.full=!WB.full;const pn=$('#wbPane');if(pn)pn.classList.toggle('full',WB.full);wbFitH();el.textContent=WB.full?'Schliessen':'Vollbild';document.body.classList.toggle('wb-fullscreen',WB.full);requestAnimationFrame(()=>wbApply())}
   else if(act==='wb-del'){const ids=wbSelIds();if(ids.length)wbDeleteMany(ids)}
   else if(act==='wb-mono'){const it=WB.sel&&wbFind(WB.sel);if(it){wbSnap();if(it.mono)delete it.mono;else it.mono=true;wbRenderItems();wbChanged()}}
   else if(act==='wb-tint'){const it=WB.sel&&wbFind(WB.sel);if(it){wbSnap();if(el.dataset.c==='none')delete it.color;else it.color=el.dataset.c;wbRenderItems();wbChanged()}}
@@ -3878,7 +3893,7 @@ function pdHoldArm(act){clearTimeout(act.hold);if(!PD.hold)return;act.hold=setTi
   let dev=0;for(let i=2;i<p.length-2;i+=2)dev=Math.max(dev,segDist(p[i],p[i+1],x0,y0,x1,y1));
   if(L*PD.z>=40&&dev<=L*.14){act.straight=true;act.s.pts=[x0,y0,x1,y1];act.s.sh=1;delete act.s.wm;pdLiveUpd();return}
   if(act.s.hl)return;const sh=pdRecognize(p);if(!sh)return;act.shaped=true;act.s.pts=sh;
-  {let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity;for(let i=0;i<sh.length;i+=2){a=Math.min(a,sh[i]);c=Math.max(c,sh[i]);b=Math.min(b,sh[i+1]);d=Math.max(d,sh[i+1])}act.sg={pts:sh.slice(),cx:(a+c)/2,cy:(b+d)/2,ax:x1,ay:y1}}act.s.sh=1;delete act.s.wm;pdLiveUpd()},600)}
+  act.sg=shapeGrip(sh,x1,y1);act.s.sh=1;delete act.s.wm;pdLiveUpd()},600)}
 /* Handballen: Berührungen kurz vor, während und nach dem Pencil oder mit grosser Auflagefläche sind keine Finger.
    Landet der Pencil kurz nach einer Finger-Bewegung, war das der Handballen: die Ansicht springt zurück. */
 const PD_PALM_MS=350,PD_PALM_PX=100;
@@ -3935,9 +3950,14 @@ function pdCorners(P,poly,len){const n=P.length/2;const cum=[0];for(let i=1;i<n;
   return cnt>0&&ok>=Math.ceil(cnt*.6)}
 function pdRdp(q,eps){if(q.length<3)return q.slice();let dm=0,k=0;const a=q[0],b=q[q.length-1];for(let i=1;i<q.length-1;i++){const d=segDist(q[i][0],q[i][1],a[0],a[1],b[0],b[1]);if(d>dm){dm=d;k=i}}
   if(dm<=eps)return [a,b];return [...pdRdp(q.slice(0,k+1),eps).slice(0,-1),...pdRdp(q.slice(k),eps)]}
-function pdRecognize(P){const n=P.length/2;if(n<12)return null;let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity,len=0;
+/* Erkannte Form am Stift weiterziehen (PDF und Whiteboard): Grösse und Drehung um die Mitte, kleine Drehungen rasten auf 0 ein */
+function shapeGrip(sh,ax,ay){let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity;for(let i=0;i<sh.length;i+=2){a=Math.min(a,sh[i]);c=Math.max(c,sh[i]);b=Math.min(b,sh[i+1]);d=Math.max(d,sh[i+1])}return {pts:sh.slice(),cx:(a+c)/2,cy:(b+d)/2,ax,ay}}
+function shapeDrag(g,x,y){if(!g)return null;const d0=Math.hypot(g.ax-g.cx,g.ay-g.cy);if(d0<2)return null;
+  const k=Math.max(.1,Math.hypot(x-g.cx,y-g.cy)/d0);let rot=Math.atan2(y-g.cy,x-g.cx)-Math.atan2(g.ay-g.cy,g.ax-g.cx);rot=Math.atan2(Math.sin(rot),Math.cos(rot));if(Math.abs(rot)<.14)rot=0;
+  const c=Math.cos(rot)*k,sn=Math.sin(rot)*k,r=v=>Math.round(v*20)/20;return g.pts.map((v,i)=>i%2?r(g.cy+(g.pts[i-1]-g.cx)*sn+(v-g.cy)*c):r(g.cx+(v-g.cx)*c-(g.pts[i+1]-g.cy)*sn))}
+function pdRecognize(P,zz){const Z=zz||PD.z;const n=P.length/2;if(n<12)return null;let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity,len=0;
   for(let i=0;i<n;i++){const x=P[i*2],y=P[i*2+1];x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);if(i)len+=Math.hypot(x-P[i*2-2],y-P[i*2-1])}
-  const w=x1-x0,h=y1-y0,D=Math.hypot(w,h);if(D*PD.z<36||Math.min(w,h)<D*.12)return null;
+  const w=x1-x0,h=y1-y0,D=Math.hypot(w,h);if(D*Z<36||Math.min(w,h)<D*.12)return null;
   if(Math.hypot(P[0]-P[n*2-2],P[1]-P[n*2-1])>D*.3||len<D*1.6)return null;
   const cx=(x0+x1)/2,cy=(y0+y1)/2;let err=0;for(let i=0;i<n;i++)err+=Math.abs(Math.hypot((P[i*2]-cx)/(w/2),(P[i*2+1]-cy)/(h/2))-1);err/=n;
   const q=[];for(let i=0;i<n;i++)q.push([P[i*2],P[i*2+1]]);let poly=pdRdp(q,len*.035);
@@ -4208,9 +4228,7 @@ function pdBind(){
     const loc=ev=>{const L=pdToLayout(ev.clientX,ev.clientY);return {x:L.x-act.p.left,y:L.y-act.p.top}};
     if(act.kind==='ink'){e.preventDefault();const pts=act.s.pts;
       /* Erkannte Form: solange der Stift aufliegt, wie in Goodnotes weiter ziehen (Grösse und Drehung um die Mitte) */
-      if(act.shaped){const g=act.sg;if(!g)return;const q=loc(e);const d0=Math.hypot(g.ax-g.cx,g.ay-g.cy);if(d0<2)return;
-        const k=Math.max(.1,Math.hypot(q.x-g.cx,q.y-g.cy)/d0);let rot=Math.atan2(q.y-g.cy,q.x-g.cx)-Math.atan2(g.ay-g.cy,g.ax-g.cx);rot=Math.atan2(Math.sin(rot),Math.cos(rot));if(Math.abs(rot)<.14)rot=0;
-        const c=Math.cos(rot)*k,sn=Math.sin(rot)*k;act.s.pts=g.pts.map((v,i)=>i%2?R2(g.cy+(g.pts[i-1]-g.cx)*sn+(v-g.cy)*c):R2(g.cx+(v-g.cx)*c-(g.pts[i+1]-g.cy)*sn));pdLiveUpd();return}
+      if(act.shaped){const q=loc(e);const np=shapeDrag(act.sg,q.x,q.y);if(np){act.s.pts=np;pdLiveUpd()}return}
       if(act.straight){const q=loc(e);act.s.pts=[pts[0],pts[1],R2(q.x),R2(q.y)];pdLiveUpd();return}
       const md=.6/PD.z;for(const ev of evs){const q=loc(ev);const add=Math.hypot(q.x-pts[pts.length-2],q.y-pts[pts.length-1])>=md;if(add)pts.push(R2(q.x),R2(q.y));pdPressure(act,ev,add)}
       act.pred=null;if(e.getPredictedEvents){const pe=e.getPredictedEvents();if(pe.length){const q=loc(pe[Math.min(pe.length-1,1)]);if(Math.hypot(q.x-pts[pts.length-2],q.y-pts[pts.length-1])<14/PD.z)act.pred=[R2(q.x),R2(q.y)]}}
