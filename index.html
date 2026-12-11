@@ -6004,6 +6004,12 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act=
 #ckP input{width:100%;box-sizing:border-box;font:500 17px/1.3 var(--f-body);padding:10px 12px;border-radius:11px;border:1px solid var(--line);background:var(--bg);color:var(--fg);outline:none}
 #ckP input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 #ckP input.big{min-height:54px;font-size:19px}
+#ckP .ck-keys{display:flex;gap:4px;margin-top:6px}
+#ckP .ck-keys button{flex:1 1 0;min-width:0;height:30px;padding:0 4px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font:600 .9rem/1 var(--f-body);cursor:pointer}
+#ckP .ck-keys button:active{background:var(--accent-soft)}
+#ckP .ck-keys button[data-k="frac"]{color:var(--accent)}
+#ckP .ck-as small{font-size:.75rem;opacity:.85}
+@media (pointer:coarse){#ckP .ck-keys button{height:36px}}
 #ckP .ck-as{font-size:.82rem;color:var(--muted);margin-top:5px;min-height:1.1em;overflow-wrap:anywhere}
 #ckP .ck-as.err{color:var(--bad)}
 #ckP .ck-row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
@@ -6065,7 +6071,11 @@ const FN=new Set(['sqrt','sin','cos','tan','ln','log','abs','exp','wurzel']);
 const SUP={'⁰':'0','¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9','⁻':'-'};
 /* Buchstaben mit Sonderbedeutung in math.js (i = imaginär, e = Euler) werden umbenannt */
 const VMAP={i:'v_i',e:'v_e',E:'v_E'};const VBACK={v_i:'i',v_e:'e',v_E:'E'};
-function norm(s){return String(s||'')
+/* Texterkennung von Scans liefert oft ähnlich aussehende Zeichen aus anderen Schriften (kyrillisch У statt y) oder kursive Mathe-Buchstaben */
+const HOMO={'а':'a','в':'b','е':'e','к':'k','м':'m','н':'n','о':'o','р':'p','с':'c','т':'t','у':'y','х':'x','ь':'b','ј':'j','і':'i','ѕ':'s','А':'A','В':'B','Е':'E','К':'K','М':'M','Н':'H','О':'O','Р':'P','С':'C','Т':'T','У':'y','Х':'x','α':'a','β':'b','γ':'y','ε':'e','ι':'i','κ':'k','ν':'v','ο':'o','ρ':'p','τ':'t','υ':'u','χ':'x','ω':'w','Χ':'X','ı':'i','ℓ':'l','ʏ':'y','×':'*','∶':':','⁄':'/','∕':'/','—':'-'};
+const HOMO_RE=new RegExp('['+Object.keys(HOMO).join('')+']','g');
+const deHomo=s=>String(s||'').replace(/[\u00BC-\u00BE\u2150-\u215E]/g,m=>'('+m.normalize('NFKC').replace('\u2044','/')+')').replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+/g,m=>'\u0001'+m+'\u0002').split(/(\u0001[^\u0002]*\u0002)/).map(x=>x[0]==='\u0001'?x.slice(1,-1):x.normalize('NFKC')).join('').replace(HOMO_RE,c=>HOMO[c]);
+function norm(s){return deHomo(s)
   .replace(/[–—−‐‑﹣－]/g,'-').replace(/[·×∙⋅•✕]/g,'*').replace(/[÷:]/g,'/')
   .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+/g,m=>'^'+(m.length>1?'(':'')+[...m].map(c=>SUP[c]).join('')+(m.length>1?')':''))
   .replace(/(\d),(?=\d)/g,'$1.').replace(/[[{]/g,'(').replace(/[\]}]/g,')').replace(/π/g,'pi')
@@ -6154,7 +6164,16 @@ function red(R){let {n,d}=R;const dc=pConst(d);
   if(dt.length&&dt[0].c<0){n=pAdd(new Map(),n,-1);d=pAdd(new Map(),d,-1)}
   if(pConst(d)!=null)return red({n,d});
   return {n,d}}
-function solution(P){try{const R=red(rat(P.n));return {R}}catch{try{return {node:K.M.simplify(P.n)}}catch{return {node:P.n}}}}
+/* Krumme Dezimalzahlen (0.08333…) als ganzzahligen Bruch schreiben: 2y/24y → 1/12 */
+function nice(R){const all=[...R.n.values(),...R.d.values()];const ok=c=>Math.abs(c*1000-Math.round(c*1000))<1e-6;
+  if(pConst(R.d)===1&&all.every(t=>ok(t.c)))return R;
+  let k=0;for(let i=1;i<=5000;i++)if(all.every(t=>Math.abs(t.c*i-Math.round(t.c*i))<1e-6*Math.max(1,Math.abs(t.c*i)))){k=i;break}
+  if(!k)return R;const sc=P=>{const o=new Map();for(const [key,t] of P)o.set(key,{c:Math.round(t.c*k),v:t.v});return o};
+  let n=sc(R.n),d=sc(R.d);const g=[...n.values(),...d.values()].reduce((a,t)=>gcd(a,t.c),0)||1;
+  const dv=P=>{for(const t of P.values())t.c/=g;return P};n=dv(n);d=dv(d);
+  if(pConst(d)!=null&&pConst(d)<0){n=pAdd(new Map(),n,-1);d=pAdd(new Map(),d,-1)}
+  return {n,d}}
+function solution(P){try{const R=nice(red(rat(P.n)));return {R}}catch{try{return {node:K.M.simplify(P.n)}}catch{return {node:P.n}}}}
 const vn=x=>VBACK[x]||x;
 function fmtNum(c){return String(cl(c))}
 function polyTxt(P,html){const t=[...P.values()];if(!t.length)return '0';
@@ -6182,29 +6201,38 @@ const hasFrac=n=>{let f=false;n.traverse(x=>{if(x.isOperatorNode&&x.op==='/')f=t
 /* ---------- PDF-Text unter der Markierung lesen (inkl. hochgestellt und Brüche) ---------- */
 const med=a=>{const b=[...a].sort((x,y)=>x-y);return b.length?b[b.length>>1]:0};
 function readItems(items){items=items.filter(t=>t.flat&&t.s.trim());if(!items.length)return '';
-  const hh=t=>t.y1-t.y0,cy=t=>(t.y0+t.y1)/2;const h=Math.max(...items.map(hh));
+  const hh=t=>t.y1-t.y0,cy=t=>(t.y0+t.y1)/2;const h=med(items.map(hh))||1;
   const big=items.filter(t=>hh(t)>=h*.78),small=items.filter(t=>hh(t)<h*.78);
   /* Kleine Schrift, höher als das Zeichen links davon = Exponent */
   const sups=new Map();
   for(const t of small){const base=big.filter(b=>b.x1<=t.x0+2&&t.x0-b.x1<h*.6&&t.y1>b.y0&&t.y0<b.y1).sort((a,b)=>b.x1-a.x1)[0];
     if(base&&cy(t)<cy(base)-h*.08){const l=sups.get(base)||[];l.push(t);sups.set(base,l)}else big.push(t)}
-  const txt=t=>{let s=t.s;const l=(sups.get(t)||[]).sort((a,b)=>a.x0-b.x0);return s+l.map(u=>'^('+u.s.trim()+')').join('')};
-  /* Text eines Items mit seinen Exponenten an der richtigen Stelle: Exponent hängt am Ende des Items */
-  const Y0=Math.min(...big.map(t=>t.y0)),Y1=Math.max(...big.map(t=>t.y1));
-  const join=a=>a.sort((x,y)=>x.x0-y.x0).map(txt).join(' ').replace(/\s+/g,' ').trim();
-  if(Y1-Y0<h*1.45)return join(big);
-  /* Mehrere Zeilen: oben Zähler, unten Nenner, in der Mitte Operatoren und Nummer */
-  const mid=(Y0+Y1)/2;const top=[],bot=[],inl=[];
-  for(const t of big){const c=cy(t);if(Math.abs(c-mid)<h*.35)inl.push(t);else(c<mid?top:bot).push(t)}
-  if(!top.length||!bot.length)return join(big);
-  const groups=[];
+  const supOf=t=>(sups.get(t)||[]).sort((a,b)=>a.x0-b.x0).map(u=>'^('+u.s.trim()+')').join('');
+  const txt=t=>t.s+supOf(t);
+  const join=a=>a.sort((x,y)=>x.x0-y.x0).map(w=>w.w!=null?w.s:txt(w)).join(' ').replace(/\s+/g,' ').trim();
+  const cs=big.map(cy),cmin=Math.min(...cs),cmax=Math.max(...cs);
+  if(cmax-cmin<h*.6)return join(big);
+  /* Wörter eines Textstücks mit geschätzter Lage. Texterkennung von Scans liefert oft eine ganze Zeile «4y+8n  2y-4n  2y» als ein Stück:
+     ist das Stück viel breiter als der Text, sitzt der Rest in den Lücken. */
+  const words=t=>{const tok=t.s.trim().split(/\s+/);const sp=supOf(t);
+    if(tok.length<2)return [{s:t.s.trim()+sp,x0:t.x0,x1:t.x1,w:1}];
+    const ws=tok.map(x=>pdMeasure(x)),spc=pdMeasure(' '),est=ws.reduce((a,b)=>a+b,0)+spc*(tok.length-1);const W=t.x1-t.x0,k=W/est;
+    const kc=Math.min(k,1.25),gap=k>1.4?(W-kc*ws.reduce((a,b)=>a+b,0))/(tok.length-1):spc*k;
+    let x=t.x0;return tok.map((s,i)=>{const o={s:s+(i===tok.length-1?sp:''),x0:x,x1:x+ws[i]*kc,w:1};x=o.x1+gap;return o})};
+  /* Zeilen: oben Zähler, unten Nenner, in der Mitte Operatoren und Nummer */
+  const mid=(cmin+cmax)/2,band=(cmax-cmin)*.25;const rows={top:[],bot:[],inl:[]};
+  for(const t of big){const c=cy(t);rows[Math.abs(c-mid)<band?'inl':c<mid?'top':'bot'].push(...words(t))}
+  if(!rows.top.length||!rows.bot.length)return join(big);
+  /* Wörter einer Zeile, die nah beieinander stehen, gehören zum selben Zähler bzw. Nenner */
+  const clus=ws=>{ws.sort((a,b)=>a.x0-b.x0);const out=[];for(const w of ws){const c=out[out.length-1];if(c&&w.x0-c.x1<h*.9){c.ws.push(w);c.x1=Math.max(c.x1,w.x1)}else out.push({x0:w.x0,x1:w.x1,ws:[w]})}return out};
+  const T=clus(rows.top).map(c=>({...c,r:'t'})),B=clus(rows.bot).map(c=>({...c,r:'b'}));
   const ov=(a,b)=>Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0)>-h*.2;
-  for(const t of [...top,...bot]){const g0=groups.filter(g=>[...g.top,...g.bot].some(u=>ov(u,t)));let g;
-    if(!g0.length){g={top:[],bot:[]};groups.push(g)}else{g=g0[0];for(const o of g0.slice(1)){g.top.push(...o.top);g.bot.push(...o.bot);groups.splice(groups.indexOf(o),1)}}
-    (top.includes(t)?g.top:g.bot).push(t)}
-  const parts=inl.map(t=>({x:t.x0,s:txt(t)}));
-  for(const g of groups){const x=Math.min(...[...g.top,...g.bot].map(t=>t.x0));
-    if(g.top.length&&g.bot.length)parts.push({x,s:`(${join(g.top)})/(${join(g.bot)})`});else parts.push({x,s:join([...g.top,...g.bot])})}
+  const groups=[];
+  for(const c of [...T,...B]){const g0=groups.filter(g=>g.some(u=>u.r!==c.r&&ov(u,c)));
+    if(!g0.length)groups.push([c]);else{const g=g0[0];for(const o of g0.slice(1)){g.push(...o);groups.splice(groups.indexOf(o),1)}g.push(c)}}
+  const parts=rows.inl.map(w=>({x:w.x0,s:w.s}));
+  for(const g of groups){const x=Math.min(...g.map(c=>c.x0));const tp=g.filter(c=>c.r==='t').flatMap(c=>c.ws),bt=g.filter(c=>c.r==='b').flatMap(c=>c.ws);
+    parts.push({x,s:tp.length&&bt.length?`(${join(tp)})/(${join(bt)})`:join([...tp,...bt])})}
   return parts.sort((a,b)=>a.x-b.x).map(p=>p.s).join(' ').replace(/\s+/g,' ').trim()}
 /* Antippen: alle Textstücke, die mit der Zeile unter dem Finger zusammenhängen (Brüche über mehrere Zeilen) */
 function lineAt(items,x,y){items=items.filter(t=>t.flat&&t.s.trim());const hit=items.filter(t=>y>=t.y0-3&&y<=t.y1+3);if(!hit.length)return null;
@@ -6228,9 +6256,12 @@ async function pick(p,box,tap){const items=p.n&&PD.pdf?await pdTextItems(p.n):[]
   /* Was rechts vom Gleichheitszeichen schon gedruckt steht, wird zum Resultat-Vorschlag nicht übernommen */
   let s=readItems(use);setTask(s,!s)}
 function setTask(s,noText){const ti=q('#ckTask'),ri=q('#ckRes');if(!ti)return;
-  const parts=s?splitEq(s):[];ti.value=parts.length>1&&/^[A-Za-z]$/.test(parts[0])?parts.slice(1,2).join(''):(parts[0]||'');
-  ri.value='';verdict(null);
-  if(noText)say(PD.pdf?'Hier steht kein lesbarer Text. Tippe die Aufgabe ins Feld.':'Kein PDF-Text vorhanden. Tippe die Aufgabe ins Feld.');
+  const parts=s?splitEq(s):[];let v=parts.length>1&&/^[A-Za-z]$/.test(parts[0])?parts.slice(1,2).join(''):(parts[0]||'');
+  ri.value='';verdict(null);K.raw='';K.fromPdf=false;
+  /* Unbrauchbarer Text (typisch bei gescannten Blättern): Feld leeren, damit man die Aufgabe gleich hineinschreiben kann */
+  if(v&&K.M){try{parse(v)}catch{K.raw=v;v=''}}
+  ti.value=v;K.fromPdf=!!v;
+  if(noText)say(PD.pdf?'Hier steht kein lesbarer Text. Schreib die Aufgabe ins Feld.':'Kein PDF-Text vorhanden. Schreib die Aufgabe ins Feld.');
   preview('ckTask');preview('ckRes');
   if(!coarse())(ti.value?ri:ti).focus()}
 
@@ -6239,8 +6270,8 @@ function panel(){let el=q('#ckP');if(el)return el;el=document.createElement('sec
   el.innerHTML=`<div class="ck-h">${svg(I_CK,1.9).replace('<svg','<svg style="width:20px;height:20px;color:var(--accent)"')}<b>Resultat prüfen</b><button class="ck-x" data-ck="close" title="Kontrollmodus beenden (⌥K)" aria-label="Schliessen">${svg(I_X)}</button></div>
   <p class="ck-hint" id="ckHint"></p>
   <form id="ckF" autocomplete="off" novalidate>
-    <label for="ckTask">Aufgabe</label><input id="ckTask" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Aufgabe markieren oder eintippen"><div class="ck-as" id="ckTaskAs"></div>
-    <label for="ckRes">Dein Resultat</label><input id="ckRes" class="big" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Hier hineinschreiben"><div class="ck-as" id="ckResAs"></div>
+    <label for="ckTask">Aufgabe</label><input id="ckTask" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Aufgabe markieren oder eintippen"><div class="ck-keys" data-for="ckTask"><button type="button" data-k="frac" title="Bruch einfügen">a/b</button><button type="button" data-k="(">(</button><button type="button" data-k=")">)</button><button type="button" data-k="^" title="hoch">x<sup>n</sup></button><button type="button" data-k="·">·</button><button type="button" data-k="−">−</button><button type="button" data-k="=" title="nächster Schritt">=</button><button type="button" data-k="del" title="Löschen">⌫</button></div><div class="ck-as" id="ckTaskAs"></div>
+    <label for="ckRes">Dein Resultat</label><input id="ckRes" class="big" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Hier hineinschreiben"><div class="ck-keys" data-for="ckRes"><button type="button" data-k="frac" title="Bruch einfügen">a/b</button><button type="button" data-k="(">(</button><button type="button" data-k=")">)</button><button type="button" data-k="^" title="hoch">x<sup>n</sup></button><button type="button" data-k="·">·</button><button type="button" data-k="−">−</button><button type="button" data-k="=" title="nächster Schritt">=</button><button type="button" data-k="del" title="Löschen">⌫</button></div><div class="ck-as" id="ckResAs"></div>
     <div class="ck-row"><button class="btn" type="submit">Prüfen</button></div>
   </form>
   <div class="ck-v" id="ckV" hidden></div>`;
@@ -6253,8 +6284,17 @@ function panel(){let el=q('#ckP');if(el)return el;el=document.createElement('sec
   hd.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;const r=el.getBoundingClientRect();dr={dx:e.clientX-r.left,dy:e.clientY-r.top,id:e.pointerId};hd.setPointerCapture(e.pointerId);e.preventDefault()});
   hd.addEventListener('pointermove',e=>{if(dr&&dr.id===e.pointerId)dr.p=place(e.clientX-dr.dx,e.clientY-dr.dy)});
   const end=e=>{if(dr&&dr.id===e.pointerId){if(dr.p)try{localStorage.setItem('sp_ckPos',JSON.stringify(dr.p))}catch{}dr=null}};hd.addEventListener('pointerup',end);hd.addEventListener('pointercancel',end);
+  /* Tasten unter den Feldern: fügen an der Schreibmarke ein, ohne dass das Feld den Fokus verliert */
+  const sel={};el.addEventListener('focusout',e=>{const t=e.target;if(t.tagName==='INPUT')sel[t.id]=[t.selectionStart,t.selectionEnd]});
+  el.querySelectorAll('.ck-keys').forEach(k=>k.addEventListener('pointerdown',e=>{if(e.target.closest('button'))e.preventDefault()}));
+  el.addEventListener('click',e=>{const b=e.target.closest('.ck-keys button');if(!b)return;const inp=q('#'+b.parentElement.dataset.for);if(!inp)return;
+    const foc=document.activeElement===inp;let [a,z]=foc?[inp.selectionStart,inp.selectionEnd]:(sel[inp.id]||[inp.value.length,inp.value.length]);const k=b.dataset.k;
+    if(k==='del'){if(a===z&&a>0)a--;inp.setRangeText('',a,z,'end')}
+    else if(k==='frac'){const mid=inp.value.slice(a,z);inp.setRangeText(`(${mid})/()`,a,z,'end');const c=mid?inp.selectionEnd-1:a+1;inp.setSelectionRange(c,c)}
+    else inp.setRangeText(k==='^'?'^':k===' = '?k:k==='='?' = ':k,a,z,'end');
+    sel[inp.id]=[inp.selectionStart,inp.selectionEnd];if(!coarse()||foc)inp.focus();inp.dispatchEvent(new Event('input',{bubbles:true}))});
   q('#ckF').addEventListener('submit',e=>{e.preventDefault();check()});
-  el.addEventListener('input',e=>{if(e.target.id==='ckTask'||e.target.id==='ckRes'){preview(e.target.id);if(K.last)verdict(null)}});
+  el.addEventListener('input',e=>{if(e.target.id==='ckTask'){K.fromPdf=false;K.raw=''}if(e.target.id==='ckTask'||e.target.id==='ckRes'){preview(e.target.id);if(K.last)verdict(null)}});
   el.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(e.target.tagName==='INPUT')e.target.blur();else setOn(false)}if(e.altKey&&e.code==='KeyK')e.preventDefault()});
   el.addEventListener('click',e=>{const b=e.target.closest('[data-ck]');if(!b)return;const a=b.dataset.ck;
     if(a==='close')setOn(false);else if(a==='sol'){const s=q('#ckSol');if(s){s.hidden=!s.hidden;b.textContent=s.hidden?'Lösung zeigen':'Lösung ausblenden'}}
@@ -6265,10 +6305,10 @@ function hint(){const h=q('#ckHint');if(!h)return;
     :'Rahmen um die Aufgabe ziehen oder auf die Zeile klicken, dann dein Resultat eintippen und Enter drücken.'}
 let pvT={};
 function preview(id){const inp=q('#'+id),out=q('#'+id+'As');if(!inp||!out)return;const v=inp.value.trim();out.classList.remove('err');
-  if(!v){out.textContent='';return}
+  if(!v){if(id==='ckTask'&&K.raw){out.classList.add('err');out.innerHTML=`Der Text an dieser Stelle ist nicht sauber lesbar (gelesen: «${H(K.raw)}»), typisch bei gescannten Blättern. Schreib die Aufgabe mit dem Pencil ins Feld, Brüche mit dem Knopf <b>a/b</b>.`}else out.textContent='';return}
   if(!K.M){out.textContent='';loadMath().then(()=>preview(id)).catch(()=>{});return}
   clearTimeout(pvT[id]);pvT[id]=setTimeout(()=>{try{const parts=id==='ckTask'?[v]:norm(v).split('=').filter(x=>x.trim());
-      out.innerHTML='So verstanden: <span class="m">'+parts.map(x=>pretty(parse(x).n,true)).join(' = ')+'</span>'}
+      out.innerHTML='So verstanden: <span class="m">'+parts.map(x=>pretty(parse(x).n,true)).join(' = ')+'</span>'+(id==='ckTask'&&K.fromPdf?'<br><small>Aus dem PDF gelesen. Stimmt es nicht, im Feld korrigieren.</small>':'')}
     catch(e){out.classList.add('err');out.textContent=e.message}},120)}
 function verdict(v){const el=q('#ckV');if(!el)return;K.last=v;if(!v){el.hidden=true;el.innerHTML='';drawBox();return}
   el.hidden=false;el.className='ck-v '+v.cls;el.innerHTML=v.html;drawBox(v.cls==='info'?'':v.cls)}
@@ -6288,7 +6328,7 @@ async function check(){const ts=q('#ckTask').value.trim(),rs=q('#ckRes').value.t
   let html,warn=false;
   if(ok){const simp=isSimple(last.P,sol);
     html=simp?`<div class="t">${svg(I_OK)}Richtig</div><p>Dein Resultat ist gleich wie die Aufgabe${steps.length>1?', alle Schritte stimmen':''}.</p>`
-      :`<div class="t">${svg(I_OK)}Stimmt, aber noch nicht fertig</div><p>Dein Ausdruck ist gleich wie die Aufgabe, lässt sich aber noch weiter ausrechnen oder zusammenfassen.</p>`;warn=!simp}
+      :`<div class="t">${svg(I_OK)}Stimmt, aber noch nicht fertig</div><p>Dein Ausdruck ist gleich wie die Aufgabe, lässt sich aber noch weiter ausrechnen, zusammenfassen oder kürzen.</p>`;warn=!simp}
   else{const bad=steps.findIndex(s=>!s.ok);
     html=`<div class="t">${svg(I_BAD)}Stimmt nicht</div>`;
     if(steps.length>1)html+=`<ul class="ck-steps">${steps.map((s,i)=>`<li class="${s.ok?'ok':'bad'}"><i>${s.ok?'✓':'✗'}</i><span class="m">${pretty(s.P.n,true)}</span></li>`).join('')}</ul><p>Der Fehler steckt im ${bad+1}. Schritt.</p>`;
@@ -6314,11 +6354,17 @@ function isSimple(P,sol){if(!sol.R)return true;let me;try{me=rat(P.n)}catch{retu
   const sums=n=>{let k=0;n.traverse((x,path,par)=>{if(x.isOperatorNode&&(x.fn==='add'||x.fn==='subtract')&&par&&par.isParenthesisNode)k++});return k};
   const cnt=n=>{n=strip(n);if(n.isOperatorNode&&(n.fn==='add'||n.fn==='subtract'))return cnt(n.args[0])+cnt(n.args[1]);return 1};
   const top=strip(P.n);const frac=top.isOperatorNode&&top.op==='/';
-  if(!frac&&sums(P.n))return false;if(!frac&&cnt(P.n)>sol.R.n.size)return false;return true}
+  if(!frac&&sums(P.n))return false;if(!frac&&cnt(P.n)>sol.R.n.size)return false;
+  /* Bruch: lässt er sich noch kürzen (gemeinsame Zahl oder Variable in Zähler und Nenner)? */
+  if(frac){try{const N=rat(top.args[0]),D=rat(top.args[1]);if(pConst(N.d)===1&&pConst(D.d)===1){const all=[...N.n.values(),...D.n.values()];
+    if(all.every(t=>Number.isInteger(t.c))&&all.reduce((a,t)=>gcd(a,t.c),0)>1)return false;
+    if(Object.keys(all[0].v).some(x=>all.every(t=>t.v[x])))return false;
+    if(sol.R&&pConst(sol.R.d)===1)return false}}catch{}}
+  return true}
 /* Tipp bei falschem Resultat: Vorzeichen, Faktor, Differenz */
 function hintFor(T,P){const M=K.M;const neg={c:M.parse(`-(${P.src})`).compile(),vars:P.vars};
   if(same(T,neg)===true)return '<p>Fast: das Vorzeichen ist genau umgekehrt.</p>';
-  try{const d=red(rat(M.parse(`(${P.src})-(${T.src})`)));const s=solTxt({R:d},true);if(nTerms({R:d})<=6)return `<p>Unterschied zur richtigen Lösung (dein Resultat minus Lösung): <span class="m">${s}</span></p>`}catch{}
+  try{const d=nice(red(rat(M.parse(`(${P.src})-(${T.src})`))));const s=solTxt({R:d},true);if(nTerms({R:d})<=6)return `<p>Unterschied zur richtigen Lösung (dein Resultat minus Lösung): <span class="m">${s}</span></p>`}catch{}
   return '<p>Tipp: Rechne die Klammern nochmals Schritt für Schritt aus und achte auf die Vorzeichen.</p>'}
 
 /* ---------- ✓ / ✗ aufs Blatt (normale Tinte, rückgängig machbar) ---------- */
