@@ -2642,6 +2642,7 @@ function tkDocsHtml(tid){
   const free=pdDocs().filter(d=>!d.taskId);
   return `${[...pdfs,...files,...notes].join('')}
     <div class="tk-docs-add"><label class="att-add" for="tk-file">+ Dokument hochladen<small>PDF zum Beschriften, Word, Excel, Bilder …</small></label>
+    <button type="button" class="att-add" data-act="scan" data-task>Blatt scannen<small>Mit der Kamera als PDF digitalisieren</small></button>
     ${free.length?`<select id="tk-link" aria-label="PDF aus der Bibliothek anhängen"><option value="">PDF aus der Bibliothek anhängen …</option>${free.map(d=>`<option value="${d.id}">${esc(d.title||'Ohne Titel')}</option>`).join('')}</select>`:''}</div>`;
 }
 function tkRefresh(){const el=$('#tk-docs');const fm=$('#sheetForm');if(el&&fm)el.innerHTML=tkDocsHtml(fm.dataset.id)}
@@ -3375,16 +3376,17 @@ function pdCard(d){const m=mod(d.moduleId);const n=(d.pages||[]).length;
     <div class="pd-meta"><b title="${esc(d.title)}">${esc(d.title||'Ohne Titel')}</b><small>${m?chip(m)+'<span>·</span>':''}<span>${n} ${n===1?'Seite':'Seiten'}</span></small></div>
     <details class="menu pd-cmenu"><summary class="btn icon ghost small" aria-label="Aktionen für ${esc(d.title||'Dokument')}">⋯</summary><div class="menu-pop">
       <button data-act="pd-meta" data-id="${d.id}">Umbenennen / Modul ändern</button><button data-act="pd-export" data-id="${d.id}">Als PDF exportieren</button><button class="danger-txt" data-act="pd-del" data-id="${d.id}">Löschen</button></div></details></div>`}
+const SCAN_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M4 12h16"/></svg>';
 function vDokumente(){
   const all=pdDocs();const list=UI.pdModule?all.filter(d=>d.moduleId===UI.pdModule):all;const mods=activeMods();
   return `<div class="head"><div><span class="eyebrow">${all.length} ${all.length===1?'Dokument':'Dokumente'}</span><h1>PDFs</h1></div>
-    <div class="actions"><button class="btn ghost" data-act="pd-blank">+ Leeres Heft</button><label class="btn" for="pd-file">PDF importieren</label></div></div>
+    <div class="actions"><button class="btn ghost" data-act="pd-blank">+ Leeres Heft</button><button class="btn ghost scan-btn" data-act="scan" title="Arbeitsblätter mit der Kamera scannen">${SCAN_SVG}Scannen</button><label class="btn" for="pd-file">PDF importieren</label></div></div>
   ${mods.length&&all.length?`<div class="pd-filter"><div class="seg" role="group" aria-label="Nach Modul filtern"><button data-act="pd-filter" data-id="" aria-pressed="${!UI.pdModule}">Alle</button>${mods.map(m=>`<button data-act="pd-filter" data-id="${m.id}" aria-pressed="${UI.pdModule===m.id}">${esc(mlabel(m))}</button>`).join('')}</div></div>`:''}
-  ${list.length?`<div class="pd-grid pd-drop">${list.map(pdCard).join('')}</div>`:`<div class="notice pd-drop"><h2>${all.length?'Keine PDFs in diesem Modul':'Noch keine PDFs'}</h2><p>Importiere Skripte, Aufgabenblätter oder Mathe-Serien und schreib mit dem Apple Pencil direkt darauf. Zwischen die Seiten kannst du karierte Seiten für deine Rechnungen einfügen. PDFs lassen sich auch hierher ziehen.</p><div class="actions" style="justify-content:center"><label class="btn" for="pd-file">PDF importieren</label><button class="btn ghost" data-act="pd-blank">Leeres Heft</button></div></div>`}
+  ${list.length?`<div class="pd-grid pd-drop">${list.map(pdCard).join('')}</div>`:`<div class="notice pd-drop"><h2>${all.length?'Keine PDFs in diesem Modul':'Noch keine PDFs'}</h2><p>Importiere Skripte, Aufgabenblätter oder Mathe-Serien und schreib mit dem Apple Pencil direkt darauf. Zwischen die Seiten kannst du karierte Seiten für deine Rechnungen einfügen. PDFs lassen sich auch hierher ziehen.</p><div class="actions" style="justify-content:center"><label class="btn" for="pd-file">PDF importieren</label><button class="btn ghost scan-btn" data-act="scan" title="Arbeitsblätter mit der Kamera scannen">${SCAN_SVG}Scannen</button><button class="btn ghost" data-act="pd-blank">Leeres Heft</button></div></div>`}
   <p class="hint">${db&&db.big?'PDFs und Handschrift liegen in deinem Konto und erscheinen auf allen deinen Geräten. Ein PDF wird beim ersten Öffnen auf dem Gerät geladen und bleibt danach auch offline verfügbar.':db?'Die PDF-Dateien bleiben auf diesem Gerät. Deine Handschrift wird mit deinen anderen Geräten synchronisiert; dort verbindest du die gleiche PDF-Datei einmal neu.':'PDFs und Handschrift werden in diesem Browser gespeichert. Das Backup enthält die Handschrift, aber nicht die PDF-Dateien. Mit «Exportieren» bekommst du jederzeit ein normales PDF mit allen Notizen.'}</p>`;
 }
 function pdModuleSec(m){const ds=pdDocs().filter(d=>d.moduleId===m.id);
-  return `<section class="section"><div class="section-head"><h2>PDFs</h2><label class="link" for="pd-file" style="cursor:pointer">+ PDF</label></div>
+  return `<section class="section"><div class="section-head"><h2>PDFs</h2><span><button class="link" data-act="scan" data-mod="${m.id}">+ Scan</button> <label class="link" for="pd-file" style="cursor:pointer;margin-left:10px">+ PDF</label></span></div>
     ${ds.length?`<div class="pd-grid small">${ds.map(pdCard).join('')}</div>`:'<ul class="list"><li class="empty">Noch keine PDFs. Importiere Skripte oder Aufgabenblätter und schreib direkt darauf.</li></ul>'}</section>`}
 
 async function pdImport(files,opt={}){
@@ -5559,5 +5561,359 @@ document.addEventListener('pointerdown',e=>{const g=e.target.closest('.pd-fbar .
   const mv=ev=>{wr(POSK,ev.clientX-dx);placeBar(b)},up=()=>{removeEventListener('pointermove',mv,true);removeEventListener('pointerup',up,true)};
   addEventListener('pointermove',mv,true);addEventListener('pointerup',up,true)},true);
 addEventListener('resize',()=>{const b=document.querySelector('#pdEd>.pd-fbar');if(b&&on())placeBar(b)});
+})();
+</script>
+<!-- ===== Scanner: Arbeitsblätter mit der Kamera digitalisieren (eigener Block, nutzt pdImport und pdf-lib) ===== -->
+<style>
+body.sc-open{overflow:hidden}
+body.sc-open .toast{z-index:99;bottom:calc(18px + env(safe-area-inset-bottom,0px))}
+.sc{position:fixed;inset:0;z-index:93;display:flex;flex-direction:column;background:#0d0e12;color:#f2f2f5;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);-webkit-user-select:none;user-select:none;touch-action:none}
+.sc[hidden]{display:none}
+.sc-v{display:none;flex:1;min-height:0;flex-direction:column}
+.sc[data-v="cam"] .sc-v.cam,.sc[data-v="crop"] .sc-v.crop,.sc[data-v="rev"] .sc-v.rev{display:flex}
+.sc-top{display:flex;align-items:center;gap:8px;padding:10px 14px;min-height:52px}
+.sc-top h2{flex:1;text-align:center;margin:0;font:600 1rem var(--f-display,inherit);letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc-b{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:7px 13px;border-radius:10px;background:rgba(255,255,255,.1);color:#f2f2f5;font-weight:600;font-size:.88rem;white-space:nowrap;cursor:pointer;border:0}
+.sc-b:hover{background:rgba(255,255,255,.17)}
+.sc-b.pri{background:var(--accent);color:var(--accent-fg)}
+.sc-b.pri:hover{background:var(--accent-2)}
+.sc-b.txt{background:transparent;padding:7px 8px}
+.sc-b[aria-pressed="true"]{background:#f2f2f5;color:#111}
+.sc-b svg{width:18px;height:18px}
+.sc-b:disabled{opacity:.45;cursor:default}
+.sc-stage{position:relative;flex:1;min-height:0;margin:0 8px;border-radius:14px;overflow:hidden;background:#000}
+.sc-stage video,.sc-stage img,.sc-stage svg.sc-ov{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.sc-stage svg.sc-ov{overflow:visible}
+.sc-quad{fill:color-mix(in srgb,var(--accent) 22%,transparent);stroke:var(--accent);stroke-linejoin:round;vector-effect:non-scaling-stroke;stroke-width:3;transition:opacity .2s}
+.sc-quad.ok{fill:rgba(52,199,89,.2);stroke:#34c759}
+.crop .sc-quad{fill:rgba(255,255,255,.06);stroke:#fff;stroke-width:2}
+.sc-mask{fill:rgba(0,0,0,.5);fill-rule:evenodd}
+.sc-h{fill:#fff;stroke:var(--accent);vector-effect:non-scaling-stroke;stroke-width:3;cursor:grab}
+.sc-hint{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:rgba(0,0,0,.6);color:#fff;padding:6px 12px;border-radius:99px;font-size:.84rem;font-weight:500;white-space:nowrap;pointer-events:none;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.sc-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.sc-flash.go{animation:scFlash .35s ease-out}
+@keyframes scFlash{0%{opacity:.85}100%{opacity:0}}
+.sc-fail{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center}
+.sc-fail p{max-width:340px;margin:0;color:#c9cad3;font-size:.92rem;line-height:1.45}
+.sc-fail .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.sc-bot{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;padding:14px 18px 16px}
+.sc-bot>:first-child{justify-self:start}.sc-bot>:last-child{justify-self:end}
+.sc-shot{width:70px;height:70px;border-radius:50%;border:4px solid #fff;background:transparent;padding:4px;cursor:pointer}
+.sc-shot i{display:block;width:100%;height:100%;border-radius:50%;background:#fff;transition:transform .12s}
+.sc-shot:active i{transform:scale(.86)}
+.sc-shot:disabled{opacity:.4}
+.sc-done{display:flex;align-items:center;gap:8px}
+.sc-thumb{width:44px;height:56px;border-radius:6px;background:#2a2b33 center/cover no-repeat;border:2px solid #fff;position:relative;flex:none}
+.sc-thumb b{position:absolute;top:-8px;right:-8px;min-width:20px;height:20px;border-radius:10px;background:var(--accent);color:var(--accent-fg);font-size:.72rem;display:grid;place-items:center;padding:0 5px}
+.sc-loupe{position:absolute;width:112px;height:112px;border-radius:50%;border:3px solid #fff;box-shadow:0 6px 24px rgba(0,0,0,.5);pointer-events:none;overflow:hidden;background:#000}
+.sc-loupe[hidden]{display:none}
+.sc-tools{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:10px 12px}
+.sc-seg{display:inline-flex;background:rgba(255,255,255,.1);border-radius:10px;padding:3px}
+.sc-seg button{padding:6px 11px;border-radius:8px;font-size:.84rem;font-weight:500;color:#c9cad3;background:transparent;border:0;cursor:pointer}
+.sc-seg button[aria-pressed="true"]{background:#f2f2f5;color:#111}
+.sc-range{display:inline-flex;align-items:center;gap:8px;font-size:.82rem;color:#c9cad3}
+.sc-range input{width:130px;accent-color:var(--accent)}
+.sc-strip{display:flex;gap:10px;overflow-x:auto;padding:8px 14px 4px;scrollbar-width:none;touch-action:pan-x}
+.sc-strip::-webkit-scrollbar{display:none}
+.sc-strip button{flex:none;width:58px;display:flex;flex-direction:column;align-items:center;gap:3px;color:#c9cad3;font-size:.72rem;background:transparent;border:0;cursor:pointer;padding:0}
+.sc-strip button i{display:block;width:54px;height:70px;border-radius:7px;background:#2a2b33 center/cover no-repeat;border:2px solid transparent}
+.sc-strip button[aria-current="true"] i{border-color:var(--accent)}
+.sc-strip button[aria-current="true"]{color:#fff}
+.sc-strip .add i{display:grid;place-items:center;border:2px dashed #555;font-size:1.4rem;font-style:normal;color:#aaa}
+.sc-meta{display:flex;gap:8px;flex-wrap:wrap;padding:8px 14px 14px}
+.sc-meta input,.sc-meta select{flex:1 1 160px;min-width:0;min-height:38px;padding:7px 10px;border-radius:10px;border:1px solid #33343d;background:#1b1c22;color:#f2f2f5;font:inherit;font-size:.9rem}
+.sc-meta input{flex-basis:220px}
+.sc-busy{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.35);pointer-events:none}
+.sc-busy[hidden]{display:none}
+.sc-busy i{width:34px;height:34px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;animation:scSpin .8s linear infinite}
+@keyframes scSpin{to{transform:rotate(360deg)}}
+.sc-only-wide{display:inline-flex}
+@media (max-width:560px){.sc-only-wide{display:none}.sc-tools{gap:6px}.sc-seg button{padding:6px 8px;font-size:.8rem}.sc-range input{width:96px}.sc-top{padding:8px 10px}}
+.scan-btn svg{width:17px;height:17px}
+.tk-docs-add button.att-add{text-align:left;align-items:flex-start;background:transparent;font-family:inherit;font-size:.82rem;font-weight:600}
+</style>
+<script>
+(function(){
+'use strict';
+/* ---------- Bildverarbeitung: Blatt erkennen, entzerren, verbessern ---------- */
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+const cross=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
+const triA=(a,b,c)=>Math.abs(cross(a,b,c))/2;
+const polyA=q=>{let s=0;for(let i=0;i<q.length;i++){const a=q[i],b=q[(i+1)%q.length];s+=a[0]*b[1]-b[0]*a[1]}return Math.abs(s)/2};
+function mkCanvas(w,h){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c}
+function blur3(a,w,h,n){const t=new Float32Array(a.length);for(let k=0;k<n;k++){
+  for(let y=0;y<h;y++){const o=y*w;for(let x=0;x<w;x++){const l=x?x-1:0,r=x<w-1?x+1:x;t[o+x]=(a[o+l]+a[o+x]+a[o+r])/3}}
+  for(let y=0;y<h;y++){const u=(y?y-1:0)*w,d=(y<h-1?y+1:y)*w,o=y*w;for(let x=0;x<w;x++)a[o+x]=(t[u+x]+t[o+x]+t[d+x])/3}}return a}
+function otsu(v){const hist=new Float64Array(256);for(let i=0;i<v.length;i++)hist[clamp(v[i]|0,0,255)]++;const n=v.length;let sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];
+  let sb=0,wb=0,best=0,t=128;for(let i=0;i<256;i++){wb+=hist[i];if(!wb)continue;const wf=n-wb;if(!wf)break;sb+=i*hist[i];const mb=sb/wb,mf=(sum-sb)/wf;const b=wb*wf*(mb-mf)*(mb-mf);if(b>best){best=b;t=i}}return t}
+function morph(m,w,h,grow){const o=new Uint8Array(m.length);for(let y=0;y<h;y++)for(let x=0;x<w;x++){let v=grow?0:1;
+  for(let dy=-1;dy<=1&&(grow?!v:v);dy++){const yy=y+dy;if(yy<0||yy>=h){if(!grow)v=0;continue}for(let dx=-1;dx<=1;dx++){const xx=x+dx;if(xx<0||xx>=w){if(!grow){v=0;break}continue}const q=m[yy*w+xx];if(grow&&q){v=1;break}if(!grow&&!q){v=0;break}}}
+  o[y*w+x]=v}return o}
+function hull(p){p.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const lo=[],up=[];
+  for(const q of p){while(lo.length>1&&cross(lo[lo.length-2],lo[lo.length-1],q)<=0)lo.pop();lo.push(q)}
+  for(let i=p.length-1;i>=0;i--){const q=p[i];while(up.length>1&&cross(up[up.length-2],up[up.length-1],q)<=0)up.pop();up.push(q)}
+  lo.pop();up.pop();return lo.concat(up)}
+function simplify(h,minA){h=h.slice();while(h.length>4){let mi=-1,mv=Infinity;for(let i=0;i<h.length;i++){const a=triA(h[(i-1+h.length)%h.length],h[i],h[(i+1)%h.length]);if(a<mv){mv=a;mi=i}}if(mv>minA&&h.length<=40)break;h.splice(mi,1)}return h}
+function maxQuad(h){const n=h.length;if(n<4)return null;let best=0,q=null;
+  for(let i=0;i<n;i++)for(let k=i+2;k<n;k++){if(i===0&&k===n-1)continue;let b1=0,j1=-1;for(let j=i+1;j<k;j++){const a=triA(h[i],h[j],h[k]);if(a>b1){b1=a;j1=j}}
+    let b2=0,l1=-1;for(let l=k+1;l<n+i;l++){const a=triA(h[k],h[l%n],h[i]);if(a>b2){b2=a;l1=l%n}}
+    if(j1>=0&&l1>=0&&b1+b2>best){best=b1+b2;q=[h[i],h[j1],h[k],h[l1]]}}return q}
+/* Ecken ordnen: oben links, oben rechts, unten rechts, unten links */
+function order(q){const cx=q.reduce((s,p)=>s+p[0],0)/4,cy=q.reduce((s,p)=>s+p[1],0)/4;const s=q.slice().sort((a,b)=>Math.atan2(a[1]-cy,a[0]-cx)-Math.atan2(b[1]-cy,b[0]-cx));
+  let k=0;for(let i=1;i<4;i++)if(s[i][0]+s[i][1]<s[k][0]+s[k][1])k=i;return [0,1,2,3].map(i=>s[(k+i)%4].slice())}
+function angOk(q){for(let i=0;i<4;i++){const a=q[(i+3)%4],b=q[i],c=q[(i+1)%4];const v1=[a[0]-b[0],a[1]-b[1]],v2=[c[0]-b[0],c[1]-b[1]];const cos=(v1[0]*v2[0]+v1[1]*v2[1])/(Math.hypot(...v1)*Math.hypot(...v2)||1);if(Math.abs(cos)>.72)return false}return true}
+/* Erkennt das Blatt in einem Bild (Video, Canvas, Bild). Liefert 4 Ecken in Quellpixeln oder null. */
+function detect(src,sw,sh,max){max=max||240;const k=Math.min(1,max/Math.max(sw,sh));const w=Math.max(8,Math.round(sw*k)),h=Math.max(8,Math.round(sh*k));
+  const c=detect.c||(detect.c=mkCanvas(1,1));if(c.width!==w||c.height!==h){c.width=w;c.height=h}const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,0,0,w,h);
+  const d=x.getImageData(0,0,w,h).data;const N=w*h;const L=new Float32Array(N),R=new Float32Array(N),G=new Float32Array(N),B=new Float32Array(N);
+  for(let i=0,j=0;i<N;i++,j+=4){R[i]=d[j];G[i]=d[j+1];B[i]=d[j+2]}blur3(R,w,h,2);blur3(G,w,h,2);blur3(B,w,h,2);for(let i=0;i<N;i++)L[i]=.299*R[i]+.587*G[i]+.114*B[i];
+  /* Hintergrundfarbe = Median der Randpixel */
+  const br=[],bg=[],bb=[];for(let xx=0;xx<w;xx++)for(const yy of [0,1,h-2,h-1]){const i=yy*w+xx;br.push(R[i]);bg.push(G[i]);bb.push(B[i])}for(let yy=2;yy<h-2;yy++)for(const xx of [0,1,w-2,w-1]){const i=yy*w+xx;br.push(R[i]);bg.push(G[i]);bb.push(B[i])}
+  const med=a=>{a.sort((p,q)=>p-q);return a[a.length>>1]};const mr=med(br),mg=med(bg),mb=med(bb);
+  const D=new Float32Array(N);for(let i=0;i<N;i++)D[i]=Math.min(255,Math.hypot(R[i]-mr,G[i]-mg,B[i]-mb)*1.4);
+  const masks=[];const tL=otsu(L);masks.push(L.map(v=>v>tL?1:0));const tD=otsu(D);if(tD>14)masks.push(D.map(v=>v>tD?1:0));
+  let best=null,bs=0;
+  for(let m0 of masks){let m=new Uint8Array(m0);m=morph(m,w,h,false);m=morph(m,w,h,false);m=morph(m,w,h,true);m=morph(m,w,h,true);
+    const lab=new Int32Array(N);let id=0;const st=new Int32Array(N);
+    for(let s=0;s<N;s++){if(!m[s]||lab[s])continue;id++;let sp=0,cnt=0;st[sp++]=s;lab[s]=id;const mn=new Int32Array(h).fill(-1),mx=new Int32Array(h).fill(-1);
+      while(sp){const p=st[--sp];cnt++;const py=(p/w)|0,px=p-py*w;if(mn[py]<0||px<mn[py])mn[py]=px;if(px>mx[py])mx[py]=px;
+        if(px>0&&m[p-1]&&!lab[p-1]){lab[p-1]=id;st[sp++]=p-1}if(px<w-1&&m[p+1]&&!lab[p+1]){lab[p+1]=id;st[sp++]=p+1}if(py>0&&m[p-w]&&!lab[p-w]){lab[p-w]=id;st[sp++]=p-w}if(py<h-1&&m[p+w]&&!lab[p+w]){lab[p+w]=id;st[sp++]=p+w}}
+      if(cnt<N*.08)continue;const pts=[];for(let yy=0;yy<h;yy++)if(mn[yy]>=0){pts.push([mn[yy],yy+.5]);pts.push([mx[yy]+1,yy+.5])}
+      const hu=simplify(hull(pts),.6);const q=maxQuad(hu);if(!q)continue;const qa=polyA(q);const frac=qa/N,fill=cnt/qa;
+      if(frac<.1||frac>.985||fill<.8)continue;const oq=order(q);if(!angOk(oq))continue;const sc=frac*Math.pow(Math.min(1,fill),6);if(sc>bs){bs=sc;best=oq}}}
+  return best?best.map(p=>[p[0]/k,p[1]/k]):null}
+/* Kanten genauer setzen: entlang jeder Seite nach dem stärksten Helligkeitssprung suchen und eine Gerade einpassen */
+function refine(src,sw,sh,q){try{const k=Math.min(1,1100/Math.max(sw,sh));const w=Math.round(sw*k),h=Math.round(sh*k);const c=mkCanvas(w,h);const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,0,0,w,h);
+  const d=x.getImageData(0,0,w,h).data;const L=new Float32Array(w*h);for(let i=0,j=0;i<L.length;i++,j+=4)L[i]=.299*d[j]+.587*d[j+1]+.114*d[j+2];blur3(L,w,h,1);c.width=c.height=0;
+  const at=(px,py)=>{px=clamp(px,0,w-1.001);py=clamp(py,0,h-1.001);const x0=px|0,y0=py|0,fx=px-x0,fy=py-y0,i=y0*w+x0;return (L[i]*(1-fx)+L[i+1]*fx)*(1-fy)+(L[i+w]*(1-fx)+L[i+w+1]*fx)*fy};
+  const P=q.map(p=>[p[0]*k,p[1]*k]);const cx=P.reduce((s,p)=>s+p[0],0)/4,cy=P.reduce((s,p)=>s+p[1],0)/4;const Rr=Math.max(5,Math.round(Math.max(w,h)*.018));const lines=[];
+  for(let e=0;e<4;e++){const a=P[e],b=P[(e+1)%4];const len=dist(a,b);const tx=(b[0]-a[0])/len,ty=(b[1]-a[1])/len;let nx=-ty,ny=tx;const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;if((mx+nx-cx)**2+(my+ny-cy)**2<(mx-cx)**2+(my-cy)**2){nx=-nx;ny=-ny}
+    const pts=[];for(let s=1;s<=28;s++){const t=.06+.88*s/29;const px=a[0]+(b[0]-a[0])*t,py=a[1]+(b[1]-a[1])*t;let bv=0,bd=0;
+      for(let dd=-Rr;dd<=Rr;dd+=.5){const g=at(px+(dd-1)*nx,py+(dd-1)*ny)-at(px+(dd+1)*nx,py+(dd+1)*ny);const gg=Math.abs(g);if(gg>bv){bv=gg;bd=dd}}
+      if(bv>10)pts.push([px+bd*nx,py+bd*ny])}
+    if(pts.length<8){lines.push(null);continue}
+    let fit=fitLine(pts);for(let it=0;it<2;it++){const r=pts.filter(p=>Math.abs((p[0]-fit.x)*fit.nx+(p[1]-fit.y)*fit.ny)<1.6);if(r.length<6)break;fit=fitLine(r)}lines.push(fit)}
+  const out=[];for(let i=0;i<4;i++){const l1=lines[(i+3)%4],l2=lines[i];let p=P[i];if(l1&&l2){const ip=inter(l1,l2);if(ip&&dist(ip,p)<Rr*2)p=ip}out.push([clamp(p[0]/k,0,sw),clamp(p[1]/k,0,sh)])}
+  return out}catch(e){return q}}
+function fitLine(p){const n=p.length;let mx=0,my=0;for(const q of p){mx+=q[0];my+=q[1]}mx/=n;my/=n;let sxx=0,sxy=0,syy=0;for(const q of p){const dx=q[0]-mx,dy=q[1]-my;sxx+=dx*dx;sxy+=dx*dy;syy+=dy*dy}
+  const th=.5*Math.atan2(2*sxy,sxx-syy);return {x:mx,y:my,dx:Math.cos(th),dy:Math.sin(th),nx:-Math.sin(th),ny:Math.cos(th)}}
+function inter(a,b){const den=a.dx*b.dy-a.dy*b.dx;if(Math.abs(den)<1e-6)return null;const t=((b.x-a.x)*b.dy-(b.y-a.y)*b.dx)/den;return [a.x+a.dx*t,a.y+a.dy*t]}
+/* Seitenverhältnis schätzen, nahe A4 einrasten */
+function outSize(q,maxLong){const wq=(dist(q[0],q[1])+dist(q[3],q[2]))/2,hq=(dist(q[0],q[3])+dist(q[1],q[2]))/2;let r=hq/Math.max(1,wq);const A4=Math.SQRT2;
+  if(Math.abs(r-A4)/A4<.09)r=A4;else if(Math.abs(1/r-A4)/A4<.09)r=1/A4;const long=Math.min(maxLong,Math.max(wq,hq)*1.15);return r>=1?[Math.round(long/r),Math.round(long)]:[Math.round(long),Math.round(long*r)]}
+/* Perspektive entzerren: Einheitsquadrat → Viereck (Heckbert) */
+function warp(sd,sw,sh,q,W,H){const [p0,p1,p2,p3]=q;const dx1=p1[0]-p2[0],dx2=p3[0]-p2[0],dx3=p0[0]-p1[0]+p2[0]-p3[0],dy1=p1[1]-p2[1],dy2=p3[1]-p2[1],dy3=p0[1]-p1[1]+p2[1]-p3[1];
+  let g=0,hh=0;const den=dx1*dy2-dx2*dy1;if(Math.abs(dx3)>1e-9||Math.abs(dy3)>1e-9){g=(dx3*dy2-dx2*dy3)/den;hh=(dx1*dy3-dx3*dy1)/den}
+  const a=p1[0]-p0[0]+g*p1[0],b=p3[0]-p0[0]+hh*p3[0],c=p0[0],d=p1[1]-p0[1]+g*p1[1],e=p3[1]-p0[1]+hh*p3[1],f=p0[1];
+  const out=new ImageData(W,H);const o=out.data;const s=sd;const sw4=sw*4;
+  for(let y=0;y<H;y++){const v=.003+.994*(y+.5)/H;for(let x=0;x<W;x++){const u=.003+.994*(x+.5)/W;const z=g*u+hh*v+1;let X=(a*u+b*v+c)/z-.5,Y=(d*u+e*v+f)/z-.5;
+    X=clamp(X,0,sw-1.001);Y=clamp(Y,0,sh-1.001);const x0=X|0,y0=Y|0,fx=X-x0,fy=Y-y0;const i=y0*sw4+x0*4,j=(y*W+x)*4;
+    const w00=(1-fx)*(1-fy),w10=fx*(1-fy),w01=(1-fx)*fy,w11=fx*fy;
+    o[j]=s[i]*w00+s[i+4]*w10+s[i+sw4]*w01+s[i+sw4+4]*w11;o[j+1]=s[i+1]*w00+s[i+5]*w10+s[i+sw4+1]*w01+s[i+sw4+5]*w11;o[j+2]=s[i+2]*w00+s[i+6]*w10+s[i+sw4+2]*w01+s[i+sw4+6]*w11;o[j+3]=255}}
+  return out}
+/* Filter: Papier wird weiss (Schatten und Farbstich raus), dann Kontrast */
+function enhance(img,mode,con){if(mode==='orig')return img;const W=img.width,H=img.height,o=img.data;const cs=Math.max(8,Math.round(Math.max(W,H)/36));const gw=Math.ceil(W/cs),gh=Math.ceil(H/cs),GN=gw*gh;
+  const hist=new Uint32Array(GN*64),cnt=new Uint32Array(GN);for(let y=0;y<H;y++){const gy=((y/cs)|0)*gw;for(let x=0;x<W;x++){const j=(y*W+x)*4;const l=(o[j]*77+o[j+1]*150+o[j+2]*29)>>10;const gi=gy+((x/cs)|0);hist[gi*64+l]++;cnt[gi]++}}
+  const thr=new Uint8Array(GN);for(let i=0;i<GN;i++){let need=cnt[i]*.1,b=63;while(b>0&&need>0){need-=hist[i*64+b];if(need>0)b--}thr[i]=b}
+  const sr=new Float32Array(GN),sg=new Float32Array(GN),sb=new Float32Array(GN),sn=new Float32Array(GN);
+  for(let y=0;y<H;y++){const gy=((y/cs)|0)*gw;for(let x=0;x<W;x++){const j=(y*W+x)*4;const l=(o[j]*77+o[j+1]*150+o[j+2]*29)>>10;const gi=gy+((x/cs)|0);if(l>=thr[gi]){sr[gi]+=o[j];sg[gi]+=o[j+1];sb[gi]+=o[j+2];sn[gi]++}}}
+  const lums=[];for(let i=0;i<GN;i++){const n=sn[i]||1;sr[i]/=n;sg[i]/=n;sb[i]/=n;lums.push(.299*sr[i]+.587*sg[i]+.114*sb[i])}
+  const sl=lums.slice().sort((a,b)=>a-b);const ref=sl[Math.floor(sl.length*.7)]||200;
+  /* Zellen ohne Papier (Bilder, grosse dunkle Flächen) mit Nachbarwerten auffüllen */
+  for(let i=0;i<GN;i++)if(lums[i]<ref*.62){sr[i]=sg[i]=sb[i]=-1}
+  for(let pass=0;pass<40;pass++){let left=0;for(let i=0;i<GN;i++){if(sr[i]>=0)continue;const gx=i%gw,gy=(i/gw)|0;let r=0,g=0,b=0,n=0;for(const [ax,ay] of [[1,0],[-1,0],[0,1],[0,-1]]){const xx=gx+ax,yy=gy+ay;if(xx<0||yy<0||xx>=gw||yy>=gh)continue;const k=yy*gw+xx;if(sr[k]>=0){r+=sr[k];g+=sg[k];b+=sb[k];n++}}
+    if(n){sr[i]=r/n;sg[i]=g/n;sb[i]=b/n}else left++}if(!left)break}
+  for(let i=0;i<GN;i++)if(sr[i]<0){sr[i]=sg[i]=sb[i]=ref}
+  blur3(sr,gw,gh,2);blur3(sg,gw,gh,2);blur3(sb,gw,gh,2);
+  const c=clamp(con==null?50:con,0,100)/100;const lo=.04+c*.36,hi=.93;const sat=mode==='color'?1.25:0;const bwT=.52+c*.3;
+  for(let y=0;y<H;y++){let fy=(y+.5)/cs-.5;fy=clamp(fy,0,gh-1);const y0=Math.min(gh-1,fy|0),y1=Math.min(gh-1,y0+1),ty=fy-y0;
+    for(let x=0;x<W;x++){let fx=(x+.5)/cs-.5;fx=clamp(fx,0,gw-1);const x0=Math.min(gw-1,fx|0),x1=Math.min(gw-1,x0+1),tx=fx-x0;
+      const i00=y0*gw+x0,i10=y0*gw+x1,i01=y1*gw+x0,i11=y1*gw+x1;const w00=(1-tx)*(1-ty),w10=tx*(1-ty),w01=(1-tx)*ty,w11=tx*ty;
+      const br=sr[i00]*w00+sr[i10]*w10+sr[i01]*w01+sr[i11]*w11,bgc=sg[i00]*w00+sg[i10]*w10+sg[i01]*w01+sg[i11]*w11,bb=sb[i00]*w00+sb[i10]*w10+sb[i01]*w01+sb[i11]*w11;
+      const j=(y*W+x)*4;let r=o[j]/Math.max(30,br),g=o[j+1]/Math.max(30,bgc),b=o[j+2]/Math.max(30,bb);
+      if(mode==='color'){const l=.299*r+.587*g+.114*b;r=l+(r-l)*sat;g=l+(g-l)*sat;b=l+(b-l)*sat;r=(r-lo)/(hi-lo);g=(g-lo)/(hi-lo);b=(b-lo)/(hi-lo);o[j]=clamp(r,0,1)*255;o[j+1]=clamp(g,0,1)*255;o[j+2]=clamp(b,0,1)*255}
+      else{const l=.299*r+.587*g+.114*b;let v;if(mode==='bw')v=clamp((l-bwT)*9+.5,0,1);else{v=clamp((l-lo)/(hi-lo),0,1);v=Math.pow(v,1.15)}o[j]=o[j+1]=o[j+2]=v*255}}}
+  return img}
+function loadImg(blob){return new Promise((res,rej)=>{const u=URL.createObjectURL(blob);const i=new Image();i.onload=()=>{res(i);setTimeout(()=>URL.revokeObjectURL(u),2000)};i.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('img'))};i.src=u})}
+const toBlob=(c,t,qu)=>new Promise(r=>c.toBlob(b=>r(b),t||'image/jpeg',qu||.86));
+/* Eine Seite rendern: Quelle → entzerrt → Filter → gedreht. maxLong = längste Seite der Ausgabe */
+async function renderPage(pg,maxLong){const img=await loadImg(pg.src);const sw=img.naturalWidth,sh=img.naturalHeight;const q=pg.quad||[[0,0],[sw,0],[sw,sh],[0,sh]];
+  const [W,H]=outSize(q,maxLong);const need=Math.max(W,H)*1.25;const ql=Math.max(dist(q[0],q[1]),dist(q[3],q[2]),dist(q[0],q[3]),dist(q[1],q[2]));const s=Math.min(1,need/Math.max(1,ql));
+  const cw=Math.round(sw*s),ch=Math.round(sh*s);const c=mkCanvas(cw,ch);const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,cw,ch);const sd=x.getImageData(0,0,cw,ch).data;c.width=c.height=0;
+  let out=warp(sd,cw,ch,q.map(p=>[p[0]*s,p[1]*s]),W,H);out=enhance(out,pg.filter,pg.contrast);
+  const r=((pg.rot||0)%4+4)%4;const oc=mkCanvas(r%2?H:W,r%2?W:H);const ox=oc.getContext('2d');
+  if(!r)ox.putImageData(out,0,0);else{const t=mkCanvas(W,H);t.getContext('2d').putImageData(out,0,0);ox.translate(oc.width/2,oc.height/2);ox.rotate(r*Math.PI/2);ox.drawImage(t,-W/2,-H/2);t.width=t.height=0}
+  return oc}
+async function preview(pg){const c=await renderPage(pg,1300);const b=await toBlob(c,'image/jpeg',.85);const tk=150/Math.max(c.width,c.height);const t=mkCanvas(c.width*tk,c.height*tk);t.getContext('2d').drawImage(c,0,0,t.width,t.height);
+  if(pg.url)URL.revokeObjectURL(pg.url);pg.url=URL.createObjectURL(b);pg.thumb=t.toDataURL('image/jpeg',.7);pg.ow=c.width;pg.oh=c.height;c.width=c.height=t.width=t.height=0}
+window.SCAN_TEST={detect,refine,warp,enhance,outSize,order};
+
+/* ---------- Oberfläche ---------- */
+const IC={cam:'<path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.8l1.4-2h6.6l1.4 2h1.8A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/><circle cx="12" cy="12.5" r="3.6"/>',
+  scan:'<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M4 12h16"/>',
+  rot:'<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',crop:'<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>',
+  del:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>',img:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 9"/>',
+  auto:'<path d="M13 3 5 14h6l-1 7 8-11h-6z"/>'};
+const icon=(k,w)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w||2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg>`;
+window.SCAN_ICON=icon('scan',1.9);
+const FILTERS=[['color','Farbe'],['gray','Graustufen'],['bw','S/W'],['orig','Original']];
+const SC={el:null,v:'cam',pages:[],cur:0,stream:null,raf:0,last:0,quad:null,sm:null,stable:0,armed:true,lastShot:null,busy:false,ctx:{},edit:null,filter:LS.get('scFilter','color'),contrast:LS.get('scContrast',50),auto:LS.get('scAuto',true),title:''};
+const $s=s=>SC.el&&SC.el.querySelector(s);
+
+function build(){const el=document.createElement('div');el.className='sc';el.id='scan';el.hidden=true;el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Blätter scannen');
+  el.innerHTML=`<div class="sc-v cam">
+    <div class="sc-top"><button class="sc-b txt" data-sc="close">Abbrechen</button><h2>Blatt scannen</h2><button class="sc-b" data-sc="auto" title="Automatisch auslösen, sobald das Blatt ruhig erkannt ist">${icon('auto',2)}Auto</button></div>
+    <div class="sc-stage" id="scStage"><video playsinline muted autoplay></video><svg class="sc-ov" preserveAspectRatio="xMidYMid meet"><polygon class="sc-quad" points="" style="opacity:0"/></svg><div class="sc-hint" id="scHint">Kamera wird gestartet…</div><div class="sc-flash"></div><div class="sc-fail" hidden></div></div>
+    <div class="sc-bot"><label class="sc-b" title="Fotos aus der Mediathek oder Dateien">${icon('img',2)}Fotos<input type="file" accept="image/*" multiple hidden data-sc-file></label>
+      <button class="sc-shot" data-sc="shot" aria-label="Aufnehmen"><i></i></button>
+      <button class="sc-done sc-b" data-sc="review" hidden><span class="sc-thumb"><b>0</b></span>Fertig</button></div></div>
+  <div class="sc-v crop">
+    <div class="sc-top"><button class="sc-b txt" data-sc="crop-back">Wiederholen</button><h2>Ränder anpassen</h2><button class="sc-b sc-only-wide" data-sc="crop-full">Ganzes Bild</button><button class="sc-b" data-sc="crop-auto">${icon('scan',2)}<span class="sc-only-wide">Erkennen</span></button></div>
+    <div class="sc-stage" id="scCrop"><img alt=""><svg class="sc-ov" preserveAspectRatio="xMidYMid meet"><path class="sc-mask"/><polygon class="sc-quad"/><g class="sc-hs"></g></svg><canvas class="sc-loupe" width="224" height="224" hidden></canvas><div class="sc-hint">Ziehe die Ecken an die Blattränder</div></div>
+    <div class="sc-tools"><button class="sc-b" data-sc="crop-rot" title="Drehen">${icon('rot',2)}Drehen</button><span style="flex:1"></span><button class="sc-b pri" data-sc="crop-ok">Seite übernehmen</button></div></div>
+  <div class="sc-v rev">
+    <div class="sc-top"><button class="sc-b txt" data-sc="close">Abbrechen</button><h2 id="scRevT">Scan</h2><button class="sc-b pri" data-sc="save">Als PDF sichern</button></div>
+    <div class="sc-stage" id="scRev"><img alt="Gescannte Seite"><div class="sc-busy" hidden><i></i></div></div>
+    <div class="sc-tools"><div class="sc-seg" role="group" aria-label="Filter">${FILTERS.map(([k,l])=>`<button data-sc="filter" data-f="${k}">${l}</button>`).join('')}</div>
+      <label class="sc-range">Kontrast<input type="range" min="0" max="100" step="5" data-sc-con></label>
+      <button class="sc-b" data-sc="rot" title="Drehen" aria-label="Seite drehen">${icon('rot',2)}</button><button class="sc-b" data-sc="crop" title="Ränder anpassen" aria-label="Ränder anpassen">${icon('crop',2)}</button><button class="sc-b" data-sc="del" title="Seite löschen" aria-label="Seite löschen">${icon('del',2)}</button>
+      <button class="sc-b txt" data-sc="all" hidden>Filter für alle Seiten</button></div>
+    <div class="sc-strip" id="scStrip"></div>
+    <div class="sc-meta"><input id="scTitle" placeholder="Titel" aria-label="Titel"><select id="scMod" aria-label="Modul"></select><select id="scTask" aria-label="Auftrag"></select></div></div>`;
+  document.body.appendChild(el);SC.el=el;wire();return el}
+
+function show(v){SC.v=v;SC.el.dataset.v=v;if(v==='cam')camStart();else camLoop(false);if(v==='rev')camStop()}
+async function openScan(ctx){ctx=ctx||{};if(!SC.el)build();if(!SC.el.hidden)return;
+  SC.ctx={moduleId:ctx.moduleId!=null?ctx.moduleId:(UI.view==='module'&&UI.moduleId?UI.moduleId:UI.view==='dokumente'?UI.pdModule||'':''),taskId:ctx.taskId||''};
+  if(SC.ctx.taskId&&!ctx.moduleId){const t=S.tasks.find(x=>x.id===SC.ctx.taskId);if(t)SC.ctx.moduleId=t.moduleId||''}
+  SC.pages=[];SC.cur=0;SC.title='';SC.el.hidden=false;document.body.classList.add('sc-open');syncCam();show('cam')}
+function closeScan(force){if(!SC.el||SC.el.hidden)return;if(!force&&SC.pages.length&&!confirm(`${SC.pages.length===1?'Die gescannte Seite':`Die ${SC.pages.length} gescannten Seiten`} verwerfen?`))return;
+  camStop();for(const p of SC.pages)if(p.url)URL.revokeObjectURL(p.url);SC.pages=[];SC.el.hidden=true;document.body.classList.remove('sc-open')}
+
+/* Kamera */
+async function camStart(){const v=$s('.cam video');syncCam();if(SC.stream){camLoop(true);return}
+  const fail=$s('.cam .sc-fail');fail.hidden=true;hint('Kamera wird gestartet…');
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){camFail('Dieser Browser gibt keinen Kamerazugriff.');return}
+  try{SC.stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:3840},height:{ideal:2160}}})}
+  catch(e){camFail(e&&e.name==='NotAllowedError'?'Der Zugriff auf die Kamera wurde nicht erlaubt. Du kannst ihn in den Safari-Einstellungen für diese Seite erlauben oder Fotos auswählen.':'Keine Kamera gefunden.');return}
+  if(SC.el.hidden||SC.v!=='cam'){camStop();return}
+  v.srcObject=SC.stream;try{await v.play()}catch{}
+  const go=()=>{const s=$s('.cam svg.sc-ov');s.setAttribute('viewBox',`0 0 ${v.videoWidth} ${v.videoHeight}`);camLoop(true)};if(v.videoWidth)go();else v.onloadedmetadata=go}
+function camFail(msg){const f=$s('.cam .sc-fail');hint('');$s('#scHint').hidden=true;f.hidden=false;
+  f.innerHTML=`<p>${esc(msg)}</p><div class="row"><label class="sc-b pri">${icon('cam',2)}Foto aufnehmen<input type="file" accept="image/*" capture="environment" hidden data-sc-file></label><label class="sc-b">${icon('img',2)}Fotos wählen<input type="file" accept="image/*" multiple hidden data-sc-file></label></div>`;$s('[data-sc="shot"]').disabled=true}
+function camStop(){camLoop(false);if(SC.stream){for(const t of SC.stream.getTracks())t.stop();SC.stream=null}const v=$s('.cam video');if(v)v.srcObject=null}
+function camLoop(on){cancelAnimationFrame(SC.raf);SC.raf=0;if(!on)return;$s('[data-sc="shot"]').disabled=false;$s('#scHint').hidden=false;SC.sm=null;SC.stable=0;
+  const tick=t=>{SC.raf=requestAnimationFrame(tick);if(t-SC.last<160||SC.busy)return;SC.last=t;const v=$s('.cam video');if(!v.videoWidth)return;let q=null;try{q=detect(v,v.videoWidth,v.videoHeight,200)}catch{}liveQuad(q,v)};SC.raf=requestAnimationFrame(tick)}
+function liveQuad(q,v){const pol=$s('.cam .sc-quad');const svg=$s('.cam svg.sc-ov'),vb=`0 0 ${v.videoWidth} ${v.videoHeight}`;if(svg.getAttribute('viewBox')!==vb)svg.setAttribute('viewBox',vb);const D=Math.max(v.videoWidth,v.videoHeight);
+  if(!q){SC.miss=(SC.miss||0)+1;if(SC.miss>3){SC.sm=null;pol.style.opacity=0;SC.stable=0;SC.armed=true;hint('Halte die Kamera über das Blatt')}return}
+  SC.miss=0;const prev=SC.sm;const move=prev?Math.max(...q.map((p,i)=>dist(p,prev[i])))/D:1;SC.sm=prev&&move<.12?prev.map((p,i)=>[p[0]*.55+q[i][0]*.45,p[1]*.55+q[i][1]*.45]):q;
+  pol.setAttribute('points',SC.sm.map(p=>p.join(',')).join(' '));pol.style.opacity=1;
+  if(SC.lastShot&&Math.max(...SC.sm.map((p,i)=>dist(p,SC.lastShot[i])))/D>.1)SC.armed=true;
+  SC.stable=move<.014?SC.stable+1:0;const ready=SC.auto&&SC.armed;pol.classList.toggle('ok',ready&&SC.stable>=3);
+  if(!SC.auto)hint('Blatt erkannt · tippe auf den Auslöser');else if(!SC.armed)hint('Gespeichert · leg das nächste Blatt hin');else hint(SC.stable>=3?'Ruhig halten…':'Blatt erkannt · ruhig halten');
+  if(ready&&SC.stable>=6)shoot(true)}
+function hint(t){const h=$s('#scHint');if(h){h.textContent=t;h.hidden=!t}}
+function syncCam(){const a=$s('[data-sc="auto"]');if(a)a.setAttribute('aria-pressed',SC.auto);const n=SC.pages.length;const d=$s('[data-sc="review"]');if(d){d.hidden=!n;d.querySelector('b').textContent=n;const th=d.querySelector('.sc-thumb');const lp=SC.pages[n-1];th.style.backgroundImage=lp&&lp.thumb?`url(${lp.thumb})`:''}}
+async function shoot(auto){if(SC.busy)return;const v=$s('.cam video');if(!v||!v.videoWidth)return;SC.busy=true;
+  try{const W=v.videoWidth,H=v.videoHeight;const c=mkCanvas(W,H);c.getContext('2d').drawImage(v,0,0,W,H);
+    const fl=$s('.cam .sc-flash');fl.classList.remove('go');void fl.offsetWidth;fl.classList.add('go');try{navigator.vibrate&&navigator.vibrate(20)}catch{}
+    let q=SC.sm?SC.sm.map(p=>p.slice()):detect(c,W,H,320);if(q)q=refine(c,W,H,q);
+    const src=await toBlob(c,'image/jpeg',.93);c.width=c.height=0;const pg={src,w:W,h:H,quad:q,auto:!!q,rot:0,filter:SC.filter,contrast:SC.contrast};
+    if(auto&&q){SC.lastShot=SC.sm;SC.armed=false;SC.stable=0;await preview(pg);SC.pages.push(pg);syncCam();toast(`Seite ${SC.pages.length} gescannt.`)}
+    else{SC.lastShot=SC.sm;SC.armed=false;await cropOpen(pg,true)}}
+  catch(e){toast('Aufnahme fehlgeschlagen.')}finally{SC.busy=false}}
+async function fromFiles(files){const list=[...files].filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|heic|heif|webp)$/i.test(f.name));if(!list.length){toast('Bitte wähle Bilder aus.');return}
+  SC.busy=true;let added=[];
+  try{for(const f of list.slice(0,40)){let img;try{img=await loadImg(f)}catch{toast(`«${f.name}» kann ich nicht lesen.`);continue}
+    const k=Math.min(1,4000/Math.max(img.naturalWidth,img.naturalHeight));const W=Math.round(img.naturalWidth*k),H=Math.round(img.naturalHeight*k);const c=mkCanvas(W,H);c.getContext('2d').drawImage(img,0,0,W,H);
+    let q=detect(c,W,H,320);if(q)q=refine(c,W,H,q);const src=await toBlob(c,'image/jpeg',.93);c.width=c.height=0;added.push({src,w:W,h:H,quad:q,auto:!!q,rot:0,filter:SC.filter,contrast:SC.contrast})}}
+  finally{SC.busy=false}
+  if(!added.length)return;if(added.length===1){await cropOpen(added[0],true);return}
+  toast(`${added.length} Bilder werden verarbeitet…`);for(const pg of added){await preview(pg);SC.pages.push(pg)}SC.cur=SC.pages.length-added.length;revOpen()}
+
+/* Ränder anpassen */
+async function cropOpen(pg,isNew){SC.edit={pg,isNew,quad:(pg.quad||[[0,0],[pg.w,0],[pg.w,pg.h],[0,pg.h]]).map(p=>p.slice()),rot:pg.rot||0};
+  const img=$s('#scCrop img');if(SC.cropUrl)URL.revokeObjectURL(SC.cropUrl);SC.cropUrl=URL.createObjectURL(pg.src);img.src=SC.cropUrl;
+  $s('#scCrop svg').setAttribute('viewBox',`0 0 ${pg.w} ${pg.h}`);$s('[data-sc="crop-back"]').textContent=isNew?'Wiederholen':'Abbrechen';$s('[data-sc="crop-ok"]').textContent=isNew?'Seite übernehmen':'Fertig';
+  $s('#scCrop .sc-hint').textContent=pg.quad?'Ziehe die Ecken an die Blattränder':'Kein Blatt erkannt · ziehe die Ecken an die Ränder';
+  show('crop');cropDraw()}
+function cropDraw(){const e=SC.edit;if(!e)return;const q=e.quad,{w,h}=e.pg;const svg=$s('#scCrop svg');const sc=cropScale();
+  $s('#scCrop .sc-quad').setAttribute('points',q.map(p=>p.join(',')).join(' '));
+  $s('#scCrop .sc-mask').setAttribute('d',`M0 0H${w}V${h}H0Z M${q.map(p=>p.join(' ')).join(' L')}Z`);
+  svg.querySelector('.sc-hs').innerHTML=q.map((p,i)=>`<circle class="sc-h" data-i="${i}" cx="${p[0]}" cy="${p[1]}" r="${11*sc}"/>`).join('')}
+function cropScale(){const st=$s('#scCrop');const e=SC.edit;const r=st.getBoundingClientRect();if(!r.width)return 1;return Math.max(e.pg.w/r.width,e.pg.h/r.height)}
+function cropPt(ev){const st=$s('#scCrop');const e=SC.edit;const r=st.getBoundingClientRect();const k=cropScale();const ox=(r.width-e.pg.w/k)/2,oy=(r.height-e.pg.h/k)/2;return [(ev.clientX-r.left-ox)*k,(ev.clientY-r.top-oy)*k]}
+function loupe(ev,p){const L=$s('.sc-loupe');if(!ev){L.hidden=true;return}const st=$s('#scCrop');const r=st.getBoundingClientRect();const img=$s('#scCrop img');const k=cropScale();const span=56*k/2.6;
+  const x=L.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,224,224);try{x.drawImage(img,p[0]-span,p[1]-span,span*2,span*2,0,0,224,224)}catch{}x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.moveTo(112,92);x.lineTo(112,132);x.moveTo(92,112);x.lineTo(132,112);x.stroke();
+  let lx=ev.clientX-r.left-56,ly=ev.clientY-r.top-150;if(ly<6)ly=ev.clientY-r.top+40;L.style.left=clamp(lx,6,r.width-118)+'px';L.style.top=clamp(ly,6,r.height-118)+'px';L.hidden=false}
+
+/* Kontrolle und Speichern */
+function revOpen(){show('rev');SC.cur=clamp(SC.cur,0,SC.pages.length-1);if(!SC.title)SC.title=defTitle();$s('#scTitle').value=SC.title;
+  $s('#scMod').innerHTML=modOpts(SC.ctx.moduleId||'');taskOpts();revDraw()}
+function defTitle(){const t=SC.ctx.taskId&&S.tasks.find(x=>x.id===SC.ctx.taskId);return t?`${t.title} – Scan`:`Scan ${fmtDate(today())}`}
+function taskOpts(){const mid=$s('#scMod').value;const ts=S.tasks.filter(t=>(isOpen(t)||t.id===SC.ctx.taskId)&&(!mid||t.moduleId===mid||t.id===SC.ctx.taskId)).sort((a,b)=>String(a.due||'9').localeCompare(String(b.due||'9'))).slice(0,80);
+  $s('#scTask').innerHTML=`<option value="">Keinem Auftrag zuordnen</option>${ts.map(t=>`<option value="${t.id}"${t.id===SC.ctx.taskId?' selected':''}>${esc(t.title||'Auftrag')}</option>`).join('')}`}
+function revDraw(){const n=SC.pages.length;if(!n){show('cam');return}const pg=SC.pages[SC.cur];$s('#scRevT').textContent=`Seite ${SC.cur+1} von ${n}`;$s('#scRev img').src=pg.url||'';
+  SC.el.querySelectorAll('[data-sc="filter"]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===pg.filter));const r=$s('[data-sc-con]');r.value=pg.contrast;r.disabled=pg.filter==='orig';r.closest('label').style.opacity=pg.filter==='orig'?.45:1;
+  $s('[data-sc="all"]').hidden=n<2||SC.pages.every(p=>p.filter===pg.filter&&p.contrast===pg.contrast);
+  $s('#scStrip').innerHTML=SC.pages.map((p,i)=>`<button data-sc="pick" data-i="${i}" aria-current="${i===SC.cur}" aria-label="Seite ${i+1}"><i style="background-image:url(${p.thumb})"></i>${i+1}</button>`).join('')+`<button class="add" data-sc="more" aria-label="Weitere Seite scannen"><i>+</i>Scannen</button>`;
+  const cur=$s('#scStrip [aria-current="true"]');cur&&cur.scrollIntoView({block:'nearest',inline:'nearest'})}
+async function rerender(pages){const b=$s('#scRev .sc-busy');b.hidden=false;try{for(const p of pages)await preview(p)}catch{toast('Die Seite konnte nicht verarbeitet werden.')}b.hidden=true;revDraw()}
+async function saveScan(){if(SC.busy||!SC.pages.length)return;SC.busy=true;const btn=$s('[data-sc="save"]');btn.disabled=true;
+  const title=($s('#scTitle').value||'').trim()||defTitle();const moduleId=$s('#scMod').value||'';const taskId=$s('#scTask').value||'';
+  try{let PL;try{PL=await loadPdfLib()}catch{toast('Zum Erstellen des PDFs braucht die App kurz Internet.');return}
+    const doc=await PL.PDFDocument.create();doc.setTitle(title);doc.setCreator('Studienplaner');
+    for(let i=0;i<SC.pages.length;i++){toast(`Seite ${i+1} von ${SC.pages.length} wird erstellt…`);const c=await renderPage(SC.pages[i],2339);const bw=SC.pages[i].filter==='bw';
+      const blob=await toBlob(c,'image/jpeg',bw?.8:.84);const w=c.width,h=c.height;c.width=c.height=0;const im=await doc.embedJpg(new Uint8Array(await blob.arrayBuffer()));
+      const pw=h>=w?595.28:841.89;const ph=Math.round(pw*h/w*100)/100;doc.addPage([pw,ph]).drawImage(im,{x:0,y:0,width:pw,height:ph})}
+    const bytes=await doc.save();const file=new File([bytes],(title.replace(/[\\/:*?"<>|]+/g,'-').slice(0,100)||'Scan')+'.pdf',{type:'application/pdf'});
+    const d=await pdImport([file],{moduleId,quiet:true,...(taskId?{taskId}:{})});if(!d)return;
+    if(d.layout!=='normal'||d.title!==title){const nd={...d,layout:'normal',title:title.slice(0,120),scan:true};try{await save('pdfs',nd,true);Object.assign(d,nd);const k=S.pdfs.find(x=>x.id===d.id);if(k&&k!==d)Object.assign(k,nd)}catch{}}
+    const n=SC.pages.length;closeScan(true);render();
+    if($('#sheetForm')&&typeof tkRefresh==='function')tkRefresh();
+    if(taskId&&$('#sheetForm'))toast(`Scan mit ${n} ${n===1?'Seite':'Seiten'} ist am Auftrag.`);else pdOpen(d.id)}
+  catch(e){console.error(e);toast('Das PDF konnte nicht erstellt werden.')}
+  finally{SC.busy=false;btn.disabled=false}}
+
+function wire(){const el=SC.el;
+  el.addEventListener('click',async e=>{const b=e.target.closest('[data-sc]');if(!b||b.disabled)return;const a=b.dataset.sc;const pg=SC.pages[SC.cur];
+    if(a==='close')closeScan();
+    else if(a==='auto'){SC.auto=!SC.auto;LS.set('scAuto',SC.auto);SC.armed=true;syncCam();toast(SC.auto?'Auto-Auslöser an: Seiten werden automatisch aufgenommen.':'Auto-Auslöser aus.')}
+    else if(a==='shot')shoot(false);
+    else if(a==='review'){if(SC.pages.length){SC.cur=SC.pages.length-1;revOpen()}}
+    else if(a==='crop-back'){const e2=SC.edit;SC.edit=null;loupe(null);if(e2&&!e2.isNew)revOpen();else show('cam')}
+    else if(a==='crop-full'){const e2=SC.edit;e2.quad=[[0,0],[e2.pg.w,0],[e2.pg.w,e2.pg.h],[0,e2.pg.h]];cropDraw()}
+    else if(a==='crop-auto'){const e2=SC.edit;const img=$s('#scCrop img');let q=null;try{q=detect(img,e2.pg.w,e2.pg.h,320);if(q)q=refine(img,e2.pg.w,e2.pg.h,q)}catch{}if(q){e2.quad=q;cropDraw()}else toast('Kein Blatt erkannt. Setze die Ecken von Hand.')}
+    else if(a==='crop-rot'){SC.edit.rot=((SC.edit.rot||0)+1)%4;toast(`Seite wird um ${SC.edit.rot*90}° gedreht.`)}
+    else if(a==='crop-ok'){const e2=SC.edit;if(!e2)return;b.disabled=true;try{e2.pg.quad=e2.quad;e2.pg.rot=e2.rot;await preview(e2.pg);if(e2.isNew){SC.pages.push(e2.pg);SC.edit=null;syncCam();show('cam');toast(`Seite ${SC.pages.length} gescannt.`)}else{SC.edit=null;revOpen()}}finally{b.disabled=false}}
+    else if(a==='filter'&&pg){pg.filter=b.dataset.f;SC.filter=pg.filter;LS.set('scFilter',SC.filter);await rerender([pg])}
+    else if(a==='all'&&pg){const o=SC.pages.filter(p=>p!==pg&&(p.filter!==pg.filter||p.contrast!==pg.contrast));for(const p of o){p.filter=pg.filter;p.contrast=pg.contrast}await rerender(o)}
+    else if(a==='rot'&&pg){pg.rot=((pg.rot||0)+1)%4;await rerender([pg])}
+    else if(a==='crop'&&pg)cropOpen(pg,false);
+    else if(a==='del'&&pg){if(pg.url)URL.revokeObjectURL(pg.url);SC.pages.splice(SC.cur,1);SC.cur=Math.max(0,SC.cur-1);if(!SC.pages.length){syncCam();show('cam')}else revDraw()}
+    else if(a==='pick'){SC.cur=+b.dataset.i;revDraw()}
+    else if(a==='more'){SC.title=$s('#scTitle').value;SC.ctx.moduleId=$s('#scMod').value;SC.ctx.taskId=$s('#scTask').value;syncCam();show('cam')}
+    else if(a==='save')saveScan()});
+  el.addEventListener('change',async e=>{const t=e.target;if(t.matches('[data-sc-file]')){const fs=[...t.files];t.value='';if(fs.length)await fromFiles(fs)}
+    else if(t.matches('[data-sc-con]')){const pg=SC.pages[SC.cur];if(!pg)return;pg.contrast=+t.value;SC.contrast=pg.contrast;LS.set('scContrast',SC.contrast);await rerender([pg])}
+    else if(t.id==='scMod'){SC.ctx.moduleId=t.value;taskOpts()}
+    else if(t.id==='scTask'){const tk=S.tasks.find(x=>x.id===t.value);if(tk&&tk.moduleId&&!$s('#scMod').value){$s('#scMod').value=tk.moduleId}}});
+  /* Ecken ziehen */
+  const st=el.querySelector('#scCrop');let drag=null;
+  st.addEventListener('pointerdown',e=>{if(!SC.edit)return;const p=cropPt(e);const k=cropScale();let bi=-1,bd=44*k;SC.edit.quad.forEach((q,i)=>{const d=dist(q,p);if(d<bd){bd=d;bi=i}});if(bi<0)return;
+    e.preventDefault();drag={i:bi,id:e.pointerId,off:[SC.edit.quad[bi][0]-p[0],SC.edit.quad[bi][1]-p[1]]};try{st.setPointerCapture(e.pointerId)}catch{}loupe(e,SC.edit.quad[bi])});
+  st.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const p=cropPt(e);const E=SC.edit;E.quad[drag.i]=[clamp(p[0]+drag.off[0],0,E.pg.w),clamp(p[1]+drag.off[1],0,E.pg.h)];cropDraw();loupe(e,E.quad[drag.i])});
+  const up=e=>{if(!drag||e.pointerId!==drag.id)return;drag=null;loupe(null)};st.addEventListener('pointerup',up);st.addEventListener('pointercancel',up);
+  addEventListener('resize',()=>{if(SC.v==='crop'&&!el.hidden)cropDraw()});
+  addEventListener('keydown',e=>{if(el.hidden)return;if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(SC.v==='crop')el.querySelector('[data-sc="crop-back"]').click();else closeScan()}
+    else if(e.key===' '&&SC.v==='cam'&&!e.target.closest('input,select')){e.preventDefault();shoot(false)}},true);
+  document.addEventListener('visibilitychange',()=>{if(el.hidden||SC.v!=='cam')return;if(document.hidden)camStop();else camStart()})}
+
+window.scanOpen=openScan;
+/* Öffnen: alles mit data-act="scan" (PDFs, Modul, Auftrag) */
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-act="scan"]');if(!b)return;e.preventDefault();
+  if(b.dataset.task!==undefined){const tid=typeof tkEnsure==='function'?await tkEnsure():null;if(!tid)return;openScan({taskId:tid,moduleId:typeof tkMod==='function'?tkMod(tid):undefined});return}
+  openScan({moduleId:b.dataset.mod})});
 })();
 </script>
