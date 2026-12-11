@@ -2467,6 +2467,9 @@ function wbBind(v){
     if(act.kind==='pan')clearTimeout(act.lp);
     if(act.kind==='pan'&&act.lpDone)return;
     if(act.kind==='pan'&&!act.moved){
+      if(e.pointerType==='touch'&&e.type!=='pointercancel'){const now=performance.now(),l=WB.tap3;
+        if(l&&now-l.t<350&&Math.hypot(e.clientX-l.x,e.clientY-l.y)<48){l.n++;l.t=now}else WB.tap3={n:1,t:now,x:e.clientX,y:e.clientY};
+        if(WB.tap3.n>=3){WB.tap3=null;if(WB.tool==='erase'){const t=WB.prevTool&&WB.prevTool!=='erase'?WB.prevTool:'pen';wbSetTool(t);toast(wbToolLabel[t]||'Stift')}else{WB.prevTool=WB.tool;wbSetTool('erase');toast('Radierer · nochmals 3× tippen für zurück')}return}}
       if(act.noTap)return;
       const p=wbToCanvas(e.clientX,e.clientY);
       if(WB.multi.length){wbSetMulti([]);return}
@@ -3678,6 +3681,9 @@ function pdSettle(sx,sy){const r=pdVR();if(sx==null){sx=r.left+r.width/2;sy=r.to
   pdAnimTo(z,sx-r.left-ax*z,sy-r.top-ay*z,220)}
 function pdOut(){const b=pdBounds(PD.z);return PD.z<PD_ZMIN||PD.z>PD_ZMAX||PD.vx<b.x0-.5||PD.vx>b.x1+.5||PD.vy<b.y0-.5||PD.vy>b.y1+.5}
 /* Doppeltipp mit dem Finger: hineinzoomen auf die getippte Stelle, nochmals: zurück auf Seitenbreite */
+/* Dreifachtipp mit dem Finger: Ersatz für den Doppeltipp auf den Apple Pencil, den Safari nicht an Webseiten weitergibt */
+function pdToolSwap(){if(PD.tool==='erase'){const t=PD.prevTool&&PD.prevTool!=='erase'?PD.prevTool:'pen';pdSetTool(t);toast((PD_TOOLS.find(x=>x[0]===t)||[0,'Stift'])[1])}
+  else{PD.prevTool=PD.tool;pdSetTool('erase');toast('Radierer · nochmals 3× tippen für zurück')}}
 function pdDoubleTap(sx,sy){const r=pdVR();const fit=pdFitZ();const ax=(sx-r.left-PD.vx)/PD.z,ay=(sy-r.top-PD.vy)/PD.z;
   if(PD.z<fit*1.35){const z=Math.min(PD_ZMAX,fit*2.4);PD.fitted=false;pdAnimTo(z,sx-r.left-ax*z,sy-r.top-ay*z,280)}
   else{PD.fitted=true;pdAnimTo(fit,r.width/2-PD.W/2*fit,sy-r.top-ay*fit,280)}}
@@ -4256,7 +4262,11 @@ function pdBind(){
     if(act.kind==='pan'){clearTimeout(act.lp);if(act.lpDone)return;PD.free=false;
       if(act.moved&&(act.go||act.ptype!=='touch')){if(PD.z<PD_ZMIN||PD.z>PD_ZMAX)pdSettle();else if(!pdMomentum(act))pdQueueRender();return}
       if(act.ptype==='touch'&&e.type!=='pointercancel'&&PD.tool!=='text'){const now=performance.now(),lt=PD.lastTap;
-        if(lt&&now-lt.t<320&&Math.hypot(e.clientX-lt.x,e.clientY-lt.y)<36){PD.lastTap=null;pdDoubleTap(e.clientX,e.clientY);return}PD.lastTap={t:now,x:e.clientX,y:e.clientY}}
+        /* Doppeltipp zoomt (kurz verzögert, falls ein dritter Tipp folgt), Dreifachtipp wechselt Stift ↔ Radierer */
+        if(lt&&now-lt.t<350&&Math.hypot(e.clientX-lt.x,e.clientY-lt.y)<48){clearTimeout(PD.tapT);
+          if(lt.n>=2){PD.lastTap=null;pdToolSwap();return}
+          PD.lastTap={t:now,x:e.clientX,y:e.clientY,n:2};const sx=e.clientX,sy=e.clientY;PD.tapT=setTimeout(()=>{if(PD.lastTap&&PD.lastTap.n===2){PD.lastTap=null;pdDoubleTap(sx,sy)}},300);return}
+        PD.lastTap={t:now,x:e.clientX,y:e.clientY,n:1}}
       if(e.type==='pointercancel')return;
       if(PD.sel){pdSetSel(null);return}
       if(PD.tsel){pdTselClear();return}
