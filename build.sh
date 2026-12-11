@@ -8,7 +8,8 @@ cd "$(dirname "$0")"
   printf '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n'
   printf '<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="mobile-web-app-capable" content="yes">\n'
   printf '<meta name="apple-mobile-web-app-title" content="Studienplaner">\n<meta name="apple-mobile-web-app-status-bar-style" content="default">\n'
-  printf '<meta name="theme-color" content="#4f46e5">\n<meta name="referrer" content="no-referrer">\n'
+  # theme-color = Seitenhintergrund, damit Safari-Leiste und Statusleiste (iPad, Mac) nicht als violetter Balken erscheinen
+  printf '<meta name="theme-color" content="#f4f2ee" media="(prefers-color-scheme: light)">\n<meta name="theme-color" content="#0b0c10" media="(prefers-color-scheme: dark)">\n<meta name="referrer" content="no-referrer">\n'
   printf '<link rel="manifest" href="manifest.json">\n<link rel="icon" href="icons/favicon-32.png" sizes="32x32">\n<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">\n'
   # Login und Synchronisation (fest versioniert, mit Prüfsumme)
   printf '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js" integrity="sha384-BWcjm9OdFth9TbhCxZPdm+gAOUMAzQy9nmTs12ioXdCcbVnJaPMn+fMUoQCLt60R" crossorigin="anonymous"></script>\n'
