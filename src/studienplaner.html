@@ -784,7 +784,9 @@ details.pd-cmenu>summary.btn{list-style:none;border:0;background:none;box-shadow
 .pd-bg-grid{background-image:linear-gradient(#d3dae6 1px,transparent 1px),linear-gradient(90deg,#d3dae6 1px,transparent 1px);background-size:5px 5px}
 .pd-bg-lines{background-image:linear-gradient(transparent 4px,#cdd5e2 4px,#cdd5e2 5px);background-size:100% 5px}
 .pd-bg-dots{background-image:radial-gradient(#aab3c2 .8px,transparent 1px);background-size:5px 5px}
-.pd-papers{grid-template-columns:repeat(4,minmax(0,1fr))}
+.pd-bg-mm{background-image:linear-gradient(#b9c6da 1px,transparent 1px),linear-gradient(90deg,#b9c6da 1px,transparent 1px),linear-gradient(#e3e8f1 1px,transparent 1px),linear-gradient(90deg,#e3e8f1 1px,transparent 1px);background-size:10px 10px,10px 10px,2px 2px,2px 2px}
+.pd-bg-cornell{background-image:linear-gradient(90deg,transparent 28%,#97a8c2 28%,#97a8c2 calc(28% + 1px),transparent calc(28% + 1px)),linear-gradient(transparent 82%,#97a8c2 82%,#97a8c2 calc(82% + 1px),transparent calc(82% + 1px)),linear-gradient(transparent 4px,#cdd5e2 4px,#cdd5e2 5px);background-size:100% 82%,100% 100%,100% 5px;background-repeat:no-repeat,no-repeat,repeat}
+.pd-papers{grid-template-columns:repeat(3,minmax(0,1fr))}
 .pd-papers label{align-items:center;text-align:center;gap:6px!important}
 .pd-papers .pd-paper{width:34px;height:44px}
 .pd-papers small{font-size:.7rem}
@@ -840,7 +842,24 @@ body.pd-open .fab,body.pd-open .fs-bar{display:none}
 .pd-view.tool-pen,.pd-view.tool-hl,.pd-view.tool-shape{cursor:crosshair}
 .pd-view.tool-erase{cursor:cell}
 .pd-view.tool-text{cursor:text}
-.pd-stack{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+.pd-stack{position:absolute;left:0;top:0;transform-origin:0 0}
+.pd-stack.moving{will-change:transform}
+.pd-cv.pd-dt{inset:auto}
+.pd-favs{display:flex;align-items:center;gap:4px;flex:none;padding:0 2px 0 10px;border-left:1px solid var(--line)}
+.pd-fav{display:grid;place-items:center;width:40px;height:34px;border-radius:9px;color:var(--muted);font-size:.78rem;font-weight:700;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.pd-fav:hover{background:var(--sunken)}
+.pd-fav.on{background:var(--sunken);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.pd-fav.add{width:34px;border:1.5px dashed var(--line)}
+.pd-ptype button{min-width:40px!important;padding:4px 7px}
+.sw-pick{position:relative;display:inline-block;background:conic-gradient(#e0479e,#f2c200,#1a7a45,#1f3fbf,#8636b5,#e0479e)!important;cursor:pointer;overflow:hidden}
+.sw-pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
+.pd-side{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.pd-th.drag{opacity:.35}
+.pd-th.drop-b::before,.pd-th.drop-a::after{content:"";position:absolute;left:6px;right:6px;height:3px;border-radius:2px;background:var(--accent);z-index:3}
+.pd-th.drop-b::before{top:-8px}.pd-th.drop-a::after{bottom:-8px}
+.pd-th-ghost{position:fixed!important;left:0;top:0;z-index:9999;pointer-events:none;opacity:.92;box-shadow:0 14px 30px -10px rgb(0 0 0 / .45)!important;transition:none}
+.pd-ol{padding-left:calc(10px + var(--l,0) * 14px)!important}
+.pd-ol b{opacity:.7}
 .pd-page{position:absolute;background:#fff;box-shadow:0 0 0 .5px rgb(0 0 0 / .08),0 2px 4px rgb(0 0 0 / .06),0 12px 28px -16px rgb(0 0 0 / .35)}
 .pd-page.missing::before{content:attr(data-miss);position:absolute;inset:0;display:grid;place-items:center;color:#9aa1ad;font:500 14px var(--f-body);background:repeating-linear-gradient(45deg,#fafafa 0 10px,#f3f4f6 10px 20px)}
 .pd-cv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -893,7 +912,7 @@ body.pd-open .fab,body.pd-open .fs-bar{display:none}
 .pd-selbar{position:absolute;z-index:5;display:flex;gap:8px;align-items:center;padding:6px 8px;background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 30px -10px rgb(0 0 0 / .35)}
 .pd-zoom{position:absolute;left:50%;top:14px;transform:translateX(-50%);padding:4px 12px;border-radius:99px;background:rgb(21 23 28 / .78);color:#fff;font-size:.8rem;pointer-events:none;z-index:5}
 .pd-banner{position:absolute;left:50%;top:calc(120px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:8;display:flex;flex-direction:column;align-items:flex-start;gap:6px;width:min(460px,calc(100% - 32px));padding:14px 16px;border-radius:14px;background:var(--warn-soft);border:1px solid var(--warn);color:var(--fg);font-size:.86rem;box-shadow:0 14px 30px -12px rgb(0 0 0 / .35)}
-@media (max-width:900px){.pd-toolseg span{display:none}.pd-tools{justify-content:flex-start}}
+@media (max-width:1300px){.pd-toolseg span{display:none}.pd-tools{justify-content:flex-start}}
 @media (max-width:700px){
   .pd-body.thumbs .pd-side{position:absolute;left:0;top:0;bottom:0;z-index:6;width:136px;box-shadow:12px 0 30px -12px rgb(0 0 0 / .35)}
   .pd-mod{display:none}
@@ -2098,7 +2117,7 @@ function inkOutline(p,wm,w){
   const L=[],Rt=[];
   for(let i=0;i<n;i++){const a=Math.max(0,i-1),b=Math.min(n-1,i+1);let dx=p[b*2]-p[a*2],dy=p[b*2+1]-p[a*2+1];const l=Math.hypot(dx,dy)||1;dx/=l;dy/=l;const R=r(i);
     L.push([p[i*2]-dy*R,p[i*2+1]+dx*R]);Rt.push([p[i*2]+dy*R,p[i*2+1]-dx*R])}
-  const f=v=>Math.round(v*10)/10;const smooth=q=>{let d='';for(let i=1;i<q.length-1;i++)d+=`Q${f(q[i][0])} ${f(q[i][1])} ${f((q[i][0]+q[i+1][0])/2)} ${f((q[i][1]+q[i+1][1])/2)}`;return d+`L${f(q[q.length-1][0])} ${f(q[q.length-1][1])}`};
+  const f=v=>Math.round(v*100)/100;const smooth=q=>{let d='';for(let i=1;i<q.length-1;i++)d+=`Q${f(q[i][0])} ${f(q[i][1])} ${f((q[i][0]+q[i+1][0])/2)} ${f((q[i][1]+q[i+1][1])/2)}`;return d+`L${f(q[q.length-1][0])} ${f(q[q.length-1][1])}`};
   const Re=Rt.slice().reverse();const re=r(n-1),rs=r(0);
   return `M${f(L[0][0])} ${f(L[0][1])}`+smooth(L)+`A${f(re)} ${f(re)} 0 0 0 ${f(Re[0][0])} ${f(Re[0][1])}`+smooth(Re)+`A${f(rs)} ${f(rs)} 0 0 0 ${f(L[0][0])} ${f(L[0][1])}Z`;
 }
@@ -2488,6 +2507,10 @@ function wbSetTool(t,keepSel){
 
 /* ---------- Dateien importieren (PDF auf das Whiteboard, sonst Anhang) ---------- */
 const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+/* Schriften, die nicht im PDF eingebettet sind (Helvetica, Times …), und asiatische Zeichensätze: pdf.js lädt sie von hier,
+   sonst ersetzt der Browser sie durch Systemschriften (falsche Abstände, unscharf wirkende Schrift). */
+const PDFJS_DATA='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/';
+const pdfOpts=data=>({data,cMapUrl:PDFJS_DATA+'cmaps/',cMapPacked:true,standardFontDataUrl:PDFJS_DATA+'standard_fonts/',isEvalSupported:false});
 let pdfLib=null;
 function loadPdfJs(){
   if(pdfLib)return pdfLib;
@@ -2510,7 +2533,7 @@ async function attachFile(file,noteId){
 async function importPdf(file,noteId){
   let lib;try{lib=await loadPdfJs()}catch{toast('Für PDFs braucht die App einmal Internet (PDF-Leser wird geladen).');return false}
   if(!$('#wbc')){await flushNote();UI.notePane='split';LS.set('notePane','split');render()}
-  let pdf;try{pdf=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise}catch{toast('Dieses PDF kann ich nicht öffnen.');return false}
+  let pdf;try{pdf=await lib.getDocument(pdfOpts(new Uint8Array(await file.arrayBuffer()))).promise}catch{toast('Dieses PDF kann ich nicht öffnen.');return false}
   const n=Math.min(pdf.numPages,80);if(pdf.numPages>80)toast(`Das PDF hat ${pdf.numPages} Seiten. Ich übernehme die ersten 80.`);
   const vr=WB.view.getBoundingClientRect();const start=wbFree(WB.items.length?{x:wbBBox().x0,y:wbBBox().y1+60}:wbToCanvas(vr.left+30,vr.top+30));
   const W=900;let y=start.y;const snap=JSON.stringify(WB.items);const added=[];
@@ -3162,17 +3185,30 @@ const PD_HLW=[7,11,16];
 const PD_HL=['#ffe14d','#8ee59a','#ff9ccf','#8fd0ff','#ffbf6b'];
 const PD_HL_LABEL=['Gelb','Grün','Pink','Blau','Orange'];
 const PD_FS=[10,13,17,24];
-const PD_PAPER=[['grid','Kariert'],['lines','Liniert'],['dots','Punkte'],['none','Leer']];
+const PD_PAPER=[['grid','Kariert'],['lines','Liniert'],['dots','Punkte'],['mm','Millimeter'],['cornell','Cornell'],['none','Leer']];
+const pdCol=c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c)?c:(WB_COLORS[c]||WB_COLORS[0]);
+const pdHlCol=c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c)?c:(PD_HL[c]||PD_HL[0]);
 const PD_GRID=14.17; /* 5 mm Häuschen */
 const PD_A4=[595.3,841.9];
+/* Vorlagen aus Linien (Millimeterpapier, Cornell): gleiche Linien für Bildschirm, Vorschaubild und Export */
+const PD_MM=2.8346;
+function pdBgLines(pg){const w=pg.w,h=pg.h;
+  if(pg.bg==='mm'){const g=[{w:.22,c:'#dbe2ee',s:[]},{w:.4,c:'#c2cde0',s:[]},{w:.6,c:'#a9b9d1',s:[]}];const add=(i,seg)=>g[i%10===0?2:i%5===0?1:0].s.push(seg);
+    for(let i=1;i*PD_MM<w;i++)add(i,[i*PD_MM,0,i*PD_MM,h]);for(let i=1;i*PD_MM<h;i++)add(i,[0,i*PD_MM,w,i*PD_MM]);return g}
+  if(pg.bg==='cornell'){const sy=h-Math.round(h*.18),cx=Math.round(w*.28);const ln={w:.6,c:'#c3cee0',s:[]};for(let y=71.5;y<sy-6;y+=24)ln.s.push([0,y,w,y]);
+    return [ln,{w:1,c:'#97a8c2',s:[[0,48,w,48],[cx,48,cx,sy],[0,sy,w,sy]]}]}
+  return null}
+function pdBgLinesSvg(pg){const g=pdBgLines(pg);return g?g.map(x=>`<path d="${x.s.map(q=>`M${R2(q[0])} ${R2(q[1])}L${R2(q[2])} ${R2(q[3])}`).join('')}" stroke="${x.c}" stroke-width="${x.w}" fill="none"/>`).join(''):''}
 const PD_GAP=18;
 const PD_CHUNK=170000;
 const PD_ERW=[5,10,18]; /* Radierer-Radius in Bildschirmpunkten */
 const PD_TOOLS=[['pen','Stift','P'],['hl','Marker','M'],['erase','Radierer','E'],['lasso','Lasso','L'],['shape','Form','F'],['text','Text','T'],['select','Auswählen','S']];
 const PD_ICO={...WB_TOOL_ICO,select:'<path d="M8 3.5h4M8 16.5h4M10 3.5v13"/><path d="M4 7v6M16 7v6" stroke-dasharray="1.5 2"/>',text:'<path d="M4.5 5.5V4h11v1.5M10 4v12M7.5 16h5"/>',find:'<circle cx="8.5" cy="8.5" r="5"/><path d="M12.3 12.3L16.5 16.5"/>',bm:'<path d="M6 3.5h8v13l-4-3-4 3z"/>'};
 const PD_CACHE=new Map();
+/* Favoriten: fertige Stifte/Marker mit Farbe, Stärke und Stiftart, mit einem Tipp wählbar */
+const PD_FAV0=[{t:'pen',c:0,s:1,k:'fountain'},{t:'pen',c:1,s:1,k:'fountain'},{t:'pen',c:2,s:2,k:'ball'},{t:'hl',c:0,s:1}];
 const PD={doc:null,pdf:null,pages:[],ink:{},tool:LS.get('pdTool','pen'),color:LS.get('pdColor',0),size:LS.get('pdSize',1),hl:LS.get('pdHl',0),hlSize:LS.get('pdHlSize',1),fs:LS.get('pdFs',1),shape:LS.get('pdShape','line'),
-  eraseHl:false,eraseMode:LS.get('pdEraseMode','stroke'),erSize:LS.get('pdErSize',1),scribble:LS.get('pdScribble',true),hlSnap:LS.get('pdHlSnap',true),txt:new Map(),found:[],findT:0,hold:LS.get('pdHold',true),finger:LS.get('pdFinger',false),penSeen:LS.get('wbPen',false),thumbs:LS.get('pdThumbs',window.innerWidth>900),
+  eraseHl:false,eraseMode:LS.get('pdEraseMode','stroke'),erSize:LS.get('pdErSize',1),scribble:LS.get('pdScribble',true),hlSnap:LS.get('pdHlSnap',true),txt:new Map(),found:[],findT:0,hold:LS.get('pdHold',true),favs:LS.get('pdFavs',null)||PD_FAV0,penType:LS.get('pdPenType','fountain'),smooth:LS.get('pdSmooth',true),myCols:LS.get('pdMyCols',[]),myHl:LS.get('pdMyHl',[]),outline:null,thDrag:null,finger:LS.get('pdFinger',false),penSeen:LS.get('wbPen',false),thumbs:LS.get('pdThumbs',window.innerWidth>900),
   z:1,vx:0,vy:0,W:0,H:0,cur:0,fitted:true,ptrs:{},act:null,undo:[],redo:[],dirty:new Set(),saveT:0,sel:null,txtSnap:null,raf:0,renderT:0,queue:[],busy:false,mom:0,missing:'',coverDirty:false,view:null,thumbImg:new Map(),thumbT:{},ro:null,io:null,zoomT:0};
 const pdKey=id=>'pdf:'+id;
 const R2=v=>Math.round(v*20)/20;
@@ -3210,7 +3246,7 @@ async function pdImport(files){
   for(const f of pdfs.slice(0,12)){
     toast(`«${f.name}» wird importiert…`);
     const buf=await f.arrayBuffer();let pdf;
-    try{pdf=await lib.getDocument({data:new Uint8Array(buf.slice(0))}).promise}catch(e){toast(e&&e.name==='PasswordException'?`«${f.name}» ist passwortgeschützt.`:`«${f.name}» kann ich nicht öffnen.`);continue}
+    try{pdf=await lib.getDocument(pdfOpts(new Uint8Array(buf.slice(0)))).promise}catch(e){toast(e&&e.name==='PasswordException'?`«${f.name}» ist passwortgeschützt.`:`«${f.name}» kann ich nicht öffnen.`);continue}
     const id=newId('pdfs');
     try{await IDB.set(pdKey(id),buf)}catch{toast('Das PDF konnte nicht im Browser gespeichert werden. Ist der Speicher voll?');continue}
     if(CL.user)clPdfUp(id,buf.slice(0));
@@ -3247,16 +3283,16 @@ async function pdDelete(id){const d=S.pdfs.find(x=>x.id===id);if(!d)return;
 }
 
 /* ---------- Zeichnen auf Canvas (Vorschaubild, Export-Hilfe) ---------- */
-function pdPaintBg(x,pg,k){if(!pg.bg||pg.bg==='none')return;x.save();x.scale(k,k);x.strokeStyle=x.fillStyle=pg.bg==='dots'?'#aeb7c6':'#c9d3e3';x.lineWidth=.6;
+function pdPaintBg(x,pg,k){if(!pg.bg||pg.bg==='none')return;const gl=pdBgLines(pg);if(gl){x.save();x.scale(k,k);for(const g of gl){x.strokeStyle=g.c;x.lineWidth=g.w;x.beginPath();for(const q of g.s){x.moveTo(q[0],q[1]);x.lineTo(q[2],q[3])}x.stroke()}x.restore();return}x.save();x.scale(k,k);x.strokeStyle=x.fillStyle=pg.bg==='dots'?'#aeb7c6':'#c9d3e3';x.lineWidth=.6;
   if(pg.bg==='grid'){x.beginPath();for(let gx=PD_GRID;gx<pg.w;gx+=PD_GRID){x.moveTo(gx,0);x.lineTo(gx,pg.h)}for(let gy=PD_GRID;gy<pg.h;gy+=PD_GRID){x.moveTo(0,gy);x.lineTo(pg.w,gy)}x.stroke()}
   else if(pg.bg==='lines'){x.beginPath();for(let gy=71.5;gy<pg.h;gy+=24){x.moveTo(0,gy);x.lineTo(pg.w,gy)}x.stroke()}
   else if(pg.bg==='dots'){for(let gx=PD_GRID/2;gx<pg.w;gx+=PD_GRID)for(let gy=PD_GRID/2;gy<pg.h;gy+=PD_GRID){x.beginPath();x.arc(gx,gy,.9,0,7);x.fill()}}
   x.restore()}
 function pdPaintInk(x,items,k){x.save();x.scale(k,k);x.lineJoin='round';
-  for(const s of items.filter(i=>i.type==='ink'&&i.hl)){x.globalAlpha=.45;x.globalCompositeOperation='multiply';x.strokeStyle=PD_HL[s.c]||PD_HL[0];x.lineWidth=s.w;x.lineCap='butt';x.stroke(new Path2D(inkPath(s.pts,s.sh)))}
+  for(const s of items.filter(i=>i.type==='ink'&&i.hl)){x.globalAlpha=.45;x.globalCompositeOperation='multiply';x.strokeStyle=pdHlCol(s.c);x.lineWidth=s.w;x.lineCap='butt';x.stroke(new Path2D(inkPath(s.pts,s.sh)))}
   x.globalAlpha=1;x.globalCompositeOperation='source-over';
-  for(const s of items.filter(i=>i.type==='ink'&&!i.hl)){x.strokeStyle=x.fillStyle=WB_COLORS[s.c]||WB_COLORS[0];if(pdFill(s)){x.fill(new Path2D(inkD(s)));continue}x.lineWidth=s.w;x.lineCap='round';x.stroke(new Path2D(inkPath(s.pts,s.sh)))}
-  for(const t of items.filter(i=>i.type==='text')){x.fillStyle=WB_COLORS[t.c]||WB_COLORS[0];x.font=`${t.fs}px Helvetica,Arial,sans-serif`;String(t.text||'').split('\n').forEach((l,i)=>x.fillText(l,t.x+2,t.y+2+t.fs*(1.3*i+.95)))}
+  for(const s of items.filter(i=>i.type==='ink'&&!i.hl)){x.strokeStyle=x.fillStyle=pdCol(s.c);if(pdFill(s)){x.fill(new Path2D(inkD(s)));continue}x.lineWidth=s.w;x.lineCap='round';x.stroke(new Path2D(inkPath(s.pts,s.sh)))}
+  for(const t of items.filter(i=>i.type==='text')){x.fillStyle=pdCol(t.c);x.font=`${t.fs}px Helvetica,Arial,sans-serif`;String(t.text||'').split('\n').forEach((l,i)=>x.fillText(l,t.x+2,t.y+2+t.fs*(1.3*i+.95)))}
   x.restore()}
 async function pdCoverFrom(pdf,pg,items){const W=240;const k=W/pg.w;const c=document.createElement('canvas');c.width=W;c.height=Math.round(pg.h*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
   if(pdf&&pg.n){try{const p=await pdf.getPage(pg.n);await p.render({canvasContext:x,viewport:p.getViewport({scale:k})}).promise}catch{}}else pdPaintBg(x,pg,k);
@@ -3267,7 +3303,7 @@ const pdDefs=`<svg width="0" height="0" style="position:absolute" aria-hidden="t
   <pattern id="pdp-grid" width="${PD_GRID}" height="${PD_GRID}" patternUnits="userSpaceOnUse"><path d="M${PD_GRID} 0V${PD_GRID}H0" fill="none" stroke="#c9d3e3" stroke-width=".6"/></pattern>
   <pattern id="pdp-lines" width="10" height="24" patternUnits="userSpaceOnUse"><path d="M0 23.5H10" stroke="#c3cee0" stroke-width=".6"/></pattern>
   <pattern id="pdp-dots" width="${PD_GRID}" height="${PD_GRID}" patternUnits="userSpaceOnUse"><circle cx="${PD_GRID/2}" cy="${PD_GRID/2}" r=".9" fill="#aeb7c6"/></pattern></defs></svg>`;
-const pdBgSvg=p=>p.bg&&p.bg!=='none'?`<rect x="0" y="${p.bg==='lines'?48:0}" width="${p.w}" height="${Math.max(0,p.h-(p.bg==='lines'?48:0))}" fill="url(#pdp-${p.bg})"/>`:'';
+const pdBgSvg=p=>pdBgLines(p)?pdBgLinesSvg(p):p.bg&&p.bg!=='none'?`<rect x="0" y="${p.bg==='lines'?48:0}" width="${p.w}" height="${Math.max(0,p.h-(p.bg==='lines'?48:0))}" fill="url(#pdp-${p.bg})"/>`:'';
 /* Folien mit Notizrand: rechts oder unten neben jeder PDF-Seite ein Punkteraster für Notizen */
 const PD_LAYOUTS=[['normal','Aus'],['right','Rechts'],['below','Unten']];
 function pdMargin(d,p){const l=d&&d.layout;if(!p.n||!l||l==='normal')return {mr:0,mb:0};return l==='right'?{mr:Math.round(p.w*.55),mb:0}:{mr:0,mb:Math.round(p.h*.75)}}
@@ -3299,17 +3335,35 @@ const pdScribbleLabel=()=>PD.scribble?'Wegkritzeln löscht: an':'Wegkritzeln lö
 const pdHlSnapLabel=()=>PD.hlSnap?'Marker rastet auf Textzeile ein: an':'Marker rastet auf Textzeile ein: aus';
 function pdToolsHtml(){const t=PD.tool;
   const tools=PD_TOOLS.map(([k,l,key])=>`<button data-act="pd-tool" data-t="${k}" aria-pressed="${t===k}" title="${l} (${key})" aria-label="${l}">${wbIco(k==='shape'?(WB_SHAPES.find(s=>s[0]===PD.shape)||WB_SHAPES[0])[2]:PD_ICO[k])}<span>${l}</span></button>`).join('');
-  const pens=`<div class="pd-colors">${WB_COLORS.slice(0,6).map((c,i)=>`<button class="sw${PD.color===i?' on':''}" style="--c:${c}" data-act="pd-color" data-i="${i}" title="${WB_COLOR_LABEL[i]}" aria-label="Farbe ${WB_COLOR_LABEL[i]}"></button>`).join('')}</div>`;
+  const pick=(kind,cur)=>`<label class="sw sw-pick" title="Eigene Farbe wählen" aria-label="Eigene Farbe wählen"><input type="color" data-pick="${kind}" value="${kind==='hl'?pdHlCol(cur):pdCol(cur)}"></label>`;
+  const mine=(list,cur,act)=>list.map(h=>`<button class="sw${cur===h?' on':''}" style="--c:${h}" data-act="${act}" data-c="${h}" title="Eigene Farbe" aria-label="Eigene Farbe ${h}"></button>`).join('');
+  const pens=`<div class="pd-colors">${WB_COLORS.slice(0,6).map((c,i)=>`<button class="sw${PD.color===i?' on':''}" style="--c:${c}" data-act="pd-color" data-i="${i}" title="${WB_COLOR_LABEL[i]}" aria-label="Farbe ${WB_COLOR_LABEL[i]}"></button>`).join('')}${mine(PD.myCols,PD.color,'pd-color')}${pick('pen',PD.color)}</div>`;
+  const ptype=`<div class="seg pd-ptype">${PD_PENTYPES.map(([k,l,ico])=>`<button data-act="pd-pentype" data-k="${k}" aria-pressed="${PD.penType===k}" title="${l}" aria-label="${l}">${ico}</button>`).join('')}</div>`;
   const sizes=`<div class="seg pd-sizes">${PD_PEN.map((s,i)=>`<button data-act="pd-size" data-i="${i}" aria-pressed="${PD.size===i}" title="${String(s).replace('.',',')} pt" aria-label="Strichstärke ${String(s).replace('.',',')} Punkt"><i class="dotsz" style="--s:${(1.6+s*1.9).toFixed(1)}px"></i></button>`).join('')}</div>`;
   let o='';
-  if(t==='pen')o=pens+sizes;
+  if(t==='pen')o=ptype+pens+sizes;
   else if(t==='shape')o=pens+sizes+`<div class="seg">${WB_SHAPES.map(([k,l,p])=>`<button data-act="pd-shape" data-s="${k}" aria-pressed="${PD.shape===k}" title="${l}" aria-label="${l}">${wbIco(p)}</button>`).join('')}</div>`;
   else if(t==='text')o=pens+`<div class="seg">${PD_FS.map((s,i)=>`<button data-act="pd-fs" data-i="${i}" aria-pressed="${PD.fs===i}" aria-label="Schriftgrösse ${s}" style="font-size:${10+i*2.5}px;font-weight:600">A</button>`).join('')}</div>${PD.doc&&PD.doc.layout&&PD.doc.layout!=='normal'?'<button class="btn ghost small" data-act="pd-note" title="Notiz zur aktuellen Folie tippen (Enter)">+ Notiz zur Folie</button>':'<span class="pd-tip">Auf die Seite tippen</span>'}`;
-  else if(t==='hl')o=`<div class="pd-colors">${PD_HL.map((c,i)=>`<button class="sw${PD.hl===i?' on':''}" style="--c:${c}" data-act="pd-hl" data-i="${i}" title="${PD_HL_LABEL[i]}" aria-label="Marker ${PD_HL_LABEL[i]}"></button>`).join('')}</div><div class="seg">${PD_HLW.map((s,i)=>`<button data-act="pd-hlsize" data-i="${i}" aria-pressed="${PD.hlSize===i}" aria-label="Markerbreite ${i+1}"><i class="pd-hlsz" style="--s:${5+i*4}px"></i></button>`).join('')}</div>`;
+  else if(t==='hl')o=`<div class="pd-colors">${PD_HL.map((c,i)=>`<button class="sw${PD.hl===i?' on':''}" style="--c:${c}" data-act="pd-hl" data-i="${i}" title="${PD_HL_LABEL[i]}" aria-label="Marker ${PD_HL_LABEL[i]}"></button>`).join('')}${mine(PD.myHl,PD.hl,'pd-hl')}${pick('hl',PD.hl)}</div><div class="seg">${PD_HLW.map((s,i)=>`<button data-act="pd-hlsize" data-i="${i}" aria-pressed="${PD.hlSize===i}" aria-label="Markerbreite ${i+1}"><i class="pd-hlsz" style="--s:${5+i*4}px"></i></button>`).join('')}</div>`;
   else if(t==='erase')o=`<div class="seg"><button data-act="pd-erasemode" data-m="stroke" aria-pressed="${PD.eraseMode!=='precise'}" title="Ganze Striche löschen">Ganzer Strich</button><button data-act="pd-erasemode" data-m="precise" aria-pressed="${PD.eraseMode==='precise'}" title="Nur wegradieren, was du überfährst">Genau</button></div><div class="seg pd-sizes">${PD_ERW.map((s,i)=>`<button data-act="pd-ersize" data-i="${i}" aria-pressed="${PD.erSize===i}" aria-label="Radierer ${['klein','mittel','gross'][i]}"><i class="dotsz pd-erdot" style="--s:${6+i*5}px"></i></button>`).join('')}</div><div class="seg"><button data-act="pd-erasehl" aria-pressed="${PD.eraseHl}" title="Nur Marker radieren, Schrift bleibt">Nur Marker</button></div>`;
   else if(t==='select')o=`<span class="pd-tip">Mit dem Pencil oder der Maus über Text im PDF ziehen, dann kopieren</span>`;
   else if(t==='lasso')o=`<span class="pd-tip">Einkreisen, dann verschieben, am Eckpunkt vergrössern, umfärben oder löschen</span>`;
-  return `<div class="seg pd-toolseg">${tools}</div><div class="pd-opts">${o}</div>`}
+  return `<div class="seg pd-toolseg">${tools}</div>${pdFavsHtml()}<div class="pd-opts">${o}</div>`}
+const PD_PENTYPES=[['fountain','Füller: Strich wird mit dem Druck dicker',(()=>{const p=[],m=[];for(let i=0;i<=20;i++){p.push(3+i*1.1,9-Math.sin(i/20*Math.PI*2)*4.5);m.push(Math.round(40+150*Math.sin(i/20*Math.PI)))}return `<svg viewBox="0 0 28 16" width="26" height="15" aria-hidden="true"><path d="${inkOutline(p,m,2.6)}" fill="currentColor"/></svg>`})()],['ball','Kugelschreiber: immer gleich dick','<svg viewBox="0 0 28 16" width="26" height="15" aria-hidden="true"><path d="M3 12C8 4 12 3 15 8s7 5 10-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>']];
+const pdFavOn=f=>PD.tool===f.t&&(f.t==='hl'?PD.hl===f.c&&PD.hlSize===f.s:PD.color===f.c&&PD.size===f.s&&(f.k||'fountain')===PD.penType);
+function pdFavIco(f){const hl=f.t==='hl';const col=hl?pdHlCol(f.c):pdCol(f.c);const w=hl?3+f.s*2.2:Math.min(4.2,1+(PD_PEN[f.s]||1)*1.1);
+  return `<svg viewBox="0 0 28 16" width="28" height="16" aria-hidden="true"><path d="M4 11C8 4 11 4 14 8s6 4 10-3" fill="none" stroke="${col}" stroke-width="${w.toFixed(1)}" stroke-linecap="${hl?'butt':'round'}"${hl?' stroke-opacity=".75"':''}/></svg>`}
+function pdFavsHtml(){const lab=f=>`${f.t==='hl'?'Marker':(f.k==='ball'?'Kugelschreiber':'Füller')} ${typeof f.c==='string'?'eigene Farbe':f.t==='hl'?PD_HL_LABEL[f.c]:WB_COLOR_LABEL[f.c]}`;
+  return `<div class="pd-favs" role="group" aria-label="Favoriten">${PD.favs.map((f,i)=>`<button class="pd-fav${pdFavOn(f)?' on':''}" data-act="pd-fav" data-i="${i}" title="${esc(lab(f))} (lange drücken: entfernen)" aria-label="Favorit ${esc(lab(f))}">${pdFavIco(f)}</button>`).join('')}${['pen','hl'].includes(PD.tool)&&!PD.favs.some(pdFavOn)?`<button class="pd-fav add" data-act="pd-favadd" title="Aktuellen ${PD.tool==='hl'?'Marker':'Stift'} als Favorit speichern" aria-label="Als Favorit speichern">☆+</button>`:''}</div>`}
+function pdFavMenu(i){const f=PD.favs[i];if(!f)return;openSheet(`<div class="pad"><h2>Favorit</h2><p class="hint">${f.t==='hl'?'Marker':'Stift'} in dieser Farbe und Stärke.</p><div class="choice">
+  <button data-act="pd-favmove" data-i="${i}" data-d="-1"${i?'':' disabled'}><b>Nach links</b><small>in der Leiste</small></button>
+  <button data-act="pd-favmove" data-i="${i}" data-d="1"${i<PD.favs.length-1?'':' disabled'}><b>Nach rechts</b><small>in der Leiste</small></button>
+  <button data-act="pd-favdel" data-i="${i}"><b class="danger-txt">Entfernen</b><small>aus den Favoriten</small></button></div>
+  <div class="form-actions"><span></span><button class="btn ghost" data-act="close">Schliessen</button></div></div>`)}
+function pdFavSave(){LS.set('pdFavs',PD.favs);const tl=$('#pdTools');if(tl)tl.innerHTML=pdToolsHtml()}
+const pdSmoothLabel=()=>PD.smooth?'Schrift glätten: an':'Schrift glätten: aus';
+/* Leichte Glättung nach dem Absetzen: nimmt das Zittern kleiner Handbewegungen weg, die Form bleibt */
+function pdSmoothPts(s){const p=s.pts,n=p.length/2;if(n<5)return;const o=p.slice();for(let i=1;i<n-1;i++){o[i*2]=R2((p[i*2-2]+2*p[i*2]+p[i*2+2])/4);o[i*2+1]=R2((p[i*2-1]+2*p[i*2+1]+p[i*2+3])/4)}s.pts=o}
 function pdEditorHtml(){const d=PD.doc;
   return `${pdDefs}<header class="pd-top">
     <button class="btn ghost small" data-act="pd-close" aria-label="Zurück zu den PDFs">‹ PDFs</button>
@@ -3317,7 +3371,7 @@ function pdEditorHtml(){const d=PD.doc;
     <select class="inp pd-mod" id="pdMod" aria-label="Modul">${modOpts(d.moduleId)}</select>
     <span class="pd-sp"></span>
     <button class="btn ghost small num" id="pdPg" data-act="pd-thumbs" title="Seitenübersicht ein/aus">1 / 1</button>
-    <button class="btn icon ghost small" data-act="pd-find" title="Suchen und Lesezeichen (⌘F)" aria-label="Suchen und Lesezeichen">${wbIco(PD_ICO.find)}</button>
+    <button class="btn icon ghost small" data-act="pd-find" title="Suchen, Inhalt und Lesezeichen (⌘F)" aria-label="Suchen, Inhalt und Lesezeichen">${wbIco(PD_ICO.find)}</button>
     <button class="btn icon ghost small pd-bmbtn" data-act="pd-bm" id="pdBm" aria-pressed="false" title="Lesezeichen für diese Seite (B)" aria-label="Lesezeichen für diese Seite">${wbIco(PD_ICO.bm)}</button>
     <button class="btn icon ghost small" data-act="pd-undo" id="pdUndo" title="Rückgängig (⌘Z, mit zwei Fingern tippen)" aria-label="Rückgängig">↶</button><button class="btn icon ghost small" data-act="pd-redo" id="pdRedo" title="Wiederholen (⇧⌘Z, mit drei Fingern tippen)" aria-label="Wiederholen">↷</button>
     <details class="menu"><summary class="btn ghost small" title="Leere Seite oder Bild einfügen" aria-label="Einfügen">+<span class="pd-ins-l"> Einfügen</span></summary><div class="menu-pop">
@@ -3335,6 +3389,7 @@ function pdEditorHtml(){const d=PD.doc;
       <button data-act="pd-meta" data-id="${d.id}">Titel und Modul …</button>
       <button data-act="pd-finger" id="pdFingerBtn">${pdFingerLabel()}</button>
       <button data-act="pd-hold" id="pdHoldBtn">${pdHoldLabel()}</button>
+      <button data-act="pd-smooth">${pdSmoothLabel()}</button>
       <button data-act="pd-scribble" id="pdScribbleBtn">${pdScribbleLabel()}</button>
       <button data-act="pd-hlsnap" id="pdHlSnapBtn">${pdHlSnapLabel()}</button>
       <button data-act="pd-help">Gesten und Tastenkürzel</button></div></details>
@@ -3356,7 +3411,7 @@ async function pdOpen(id){
   closeSheet();
   PD.doc=JSON.parse(JSON.stringify(d));delete PD.doc.cover;
   if(!Array.isArray(PD.doc.pages)||!PD.doc.pages.length)PD.doc.pages=[{id:wbUid(),bg:'grid',w:PD_A4[0],h:PD_A4[1]}];
-  PD._pgShown=0;PD.cur=0;PD.txt=new Map();PD.found=[];PD.tsel=null;PD.ink=pdInkOf(id);PD.undo=[];PD.redo=[];PD.sel=null;PD.dirty=new Set();PD.pdf=null;PD.missing='';PD.coverDirty=false;PD.act=null;PD.ptrs={};PD.thumbImg=new Map();
+  PD._pgShown=0;PD.cur=0;PD.outline=null;PD.txt=new Map();PD.found=[];PD.tsel=null;PD.ink=pdInkOf(id);PD.undo=[];PD.redo=[];PD.sel=null;PD.dirty=new Set();PD.pdf=null;PD.missing='';PD.coverDirty=false;PD.act=null;PD.ptrs={};PD.thumbImg=new Map();
   document.body.classList.add('pd-open');
   let ed=$('#pdEd');if(!ed){ed=document.createElement('div');ed.id='pdEd';ed.className='pd-ed';ed.setAttribute('role','dialog');ed.setAttribute('aria-label','PDF bearbeiten');document.body.appendChild(ed)}
   ed.innerHTML=pdEditorHtml();
@@ -3373,7 +3428,7 @@ async function pdLoadPdf(){
     let buf=null;try{buf=await IDB.get(pdKey(id))}catch{}
     if(!buf&&CL.user){toast('PDF wird aus deinem Konto geladen…');buf=await clPdfDown(id)}
     if(!buf){pdMissing('file');return}
-    try{pdf=await lib.getDocument({data:new Uint8Array(buf)}).promise;pdCacheSet(id,pdf)}catch{pdMissing('file');return}}
+    try{pdf=await lib.getDocument(pdfOpts(new Uint8Array(buf))).promise;pdCacheSet(id,pdf)}catch{pdMissing('file');return}}
   if(PD.doc!==doc)return;
   PD.pdf=pdf;PD.missing='';pdMissingUi();pdQueueRender();pdThumbs();if(PD.tool==='hl')pdTextPreload();
 }
@@ -3386,7 +3441,7 @@ function pdMissingUi(){const b=$('#pdBanner');if(!b)return;const k=PD.missing;
   b.hidden=false}
 async function pdRelink(f){
   let lib;try{lib=await loadPdfJs()}catch{toast('Für PDFs braucht die App einmal Internet.');return}
-  const buf=await f.arrayBuffer();let pdf;try{pdf=await lib.getDocument({data:new Uint8Array(buf.slice(0))}).promise}catch{toast('Dieses PDF kann ich nicht öffnen.');return}
+  const buf=await f.arrayBuffer();let pdf;try{pdf=await lib.getDocument(pdfOpts(new Uint8Array(buf.slice(0)))).promise}catch{toast('Dieses PDF kann ich nicht öffnen.');return}
   const need=Math.max(0,...PD.doc.pages.map(p=>p.n||0));
   if(pdf.numPages<need){toast(`Diese Datei hat nur ${pdf.numPages} Seiten, das Dokument braucht ${need}. Ist es die richtige Datei?`);return}
   try{await IDB.set(pdKey(PD.doc.id),buf)}catch{toast('Das PDF konnte nicht gespeichert werden.');return}
@@ -3400,7 +3455,7 @@ async function pdClose(silent){
   const p0=d.pages[0];if((PD.coverDirty||!cover)&&!(p0.n&&!PD.pdf)){try{cover=await pdCoverFrom(PD.pdf,d.pages[0],PD.ink[d.pages[0].id]||[])}catch{}}
   await save('pdfs',{...d,cover,lastPage:PD.cur,openedAt:Date.now(),updatedAt:Date.now()},true).catch(()=>{});
   if(PD.ro)PD.ro.disconnect();if(PD.io)PD.io.disconnect();
-  for(const p of PD.pages)if(p.cv){p.cv.width=p.cv.height=0}
+  for(const p of PD.pages){pdDropDetail(p);if(p.cv){p.cv.width=p.cv.height=0}}
   PD.doc=null;PD.pdf=null;PD.pages=[];PD.ink={};PD.act=null;PD.queue=[];
   const ed=$('#pdEd');if(ed)ed.remove();document.body.classList.remove('pd-open');
   if(!silent)render();
@@ -3408,7 +3463,7 @@ async function pdClose(silent){
 
 /* Seiten anordnen: alle Seiten untereinander, in PDF-Punkten */
 function pdLayout(){
-  const keep={};for(const p of PD.pages)if(p.cv)keep[p.id]={cv:p.cv,scale:p.scale,n:p.n};
+  const keep={};for(const p of PD.pages){pdDropDetail(p);if(p.cv)keep[p.id]={cv:p.cv,scale:p.scale,n:p.n}}
   const full=PD.doc.pages.map(p=>{const m=pdMargin(PD.doc,p);return {...p,sw:p.w,sh:p.h,mr:m.mr,mb:m.mb,w:p.w+m.mr,h:p.h+m.mb}});
   let W=0;for(const p of full)W=Math.max(W,p.w);
   PD._pgShown=0;let y=PD_GAP;PD.pages=full.map(p=>{const o={...p,left:(W-p.w)/2,top:y,cv:null,scale:0,el:null};y+=p.h+PD_GAP;return o});PD.W=W;PD.H=y;
@@ -3423,7 +3478,8 @@ function pdPageAt(x,y){for(const p of PD.pages)if(y>=p.top&&y<=p.top+p.h&&x>=p.l
 function pdClamp(){const r=PD.view.getBoundingClientRect();const cw=PD.W*PD.z,ch=PD.H*PD.z;
   if(cw<=r.width)PD.vx=(r.width-cw)/2;else PD.vx=Math.min(24,Math.max(r.width-cw-24,PD.vx));
   PD.vy=Math.min(0,Math.max(Math.min(0,r.height-ch),PD.vy))}
-function pdApply(){PD.raf=0;const st=$('#pdStack');if(!st||!PD.doc)return;pdClamp();st.style.transform=`translate(${PD.vx}px,${PD.vy}px) scale(${PD.z})`;pdCurPage();pdVisible();pdSelBarPos();pdTBarPos()}
+function pdApply(){PD.raf=0;const st=$('#pdStack');if(!st||!PD.doc)return;pdClamp();const tf=`translate(${PD.vx}px,${PD.vy}px) scale(${PD.z})`;
+  if(st.style.transform!==tf){st.style.transform=tf;{st.classList.add('moving');clearTimeout(PD.movT);PD.movT=setTimeout(()=>{st.classList.remove('moving')},260)}}pdCurPage();pdVisible();pdSelBarPos();pdTBarPos()}
 const pdApplySoon=()=>{if(!PD.raf)PD.raf=requestAnimationFrame(pdApply)};
 /* An die Breite der aktuellen Seite anpassen (Querformat-Folien dazwischen ragen dann seitlich hinaus) */
 function pdFitWidth(i){const r=PD.view.getBoundingClientRect();const narrow=r.width<700;const p=PD.pages[i==null?PD.cur:i];const w=p?p.w:PD.W;
@@ -3439,21 +3495,41 @@ function pdCurPage(){const r=PD.view.getBoundingClientRect();const cy=(r.height*
   const side=$('#pdSide');if(side){side.querySelectorAll('.pd-th.on').forEach(x=>x.classList.remove('on'));const th=side.querySelector(`.pd-th[data-i="${i}"]`);if(th){th.classList.add('on');if(PD.thumbs){const sr=side.getBoundingClientRect(),tr=th.getBoundingClientRect();if(tr.top<sr.top||tr.bottom>sr.bottom)th.scrollIntoView({block:'nearest'})}}}}
 /* Nur sichtbare Seiten als Bild rendern, weiter entfernte wieder freigeben (Speicher auf dem iPad) */
 function pdVisible(){const r=PD.view.getBoundingClientRect();const y0=-PD.vy/PD.z,y1=(r.height-PD.vy)/PD.z,m=r.height/PD.z;
-  for(const p of PD.pages){p.vis=p.top+p.h>=y0-m*.5&&p.top<=y1+m*.5;const near=p.top+p.h>=y0-m*2.5&&p.top<=y1+m*2.5;if(!near&&p.cv){p.cv.remove();p.cv.width=p.cv.height=0;p.cv=null;p.scale=0}}
+  for(const p of PD.pages){p.vis=p.top+p.h>=y0-m*.5&&p.top<=y1+m*.5;const near=p.top+p.h>=y0-m*2&&p.top<=y1+m*2;if(!p.vis)pdDropDetail(p);if(!near&&p.cv){p.cv.remove();p.cv.width=p.cv.height=0;p.cv=null;p.scale=0}}
   clearTimeout(PD.renderT);PD.renderT=setTimeout(pdQueueRender,PD.act&&PD.act.kind==='pinch'?350:140)}
-function pdTargetScale(p){const dpr=Math.min(3,window.devicePixelRatio||1);return Math.min(PD.z*dpr,Math.sqrt(1e7/(p.sw*p.sh)))}
-function pdQueueRender(){if(!PD.pdf||!PD.doc)return;const cur=PD.cur;
-  PD.queue=PD.pages.filter(p=>p.n&&p.vis&&(!p.scale||Math.abs(p.scale-pdTargetScale(p))/pdTargetScale(p)>.18)).sort((a,b)=>Math.abs(PD.pages.indexOf(a)-cur)-Math.abs(PD.pages.indexOf(b)-cur));pdPump()}
-async function pdPump(){if(PD.busy)return;const p=PD.queue.shift();if(!p)return;PD.busy=true;const doc=PD.doc,pdf=PD.pdf;
-  try{const s=pdTargetScale(p);const pg=await pdf.getPage(p.n);const vp=pg.getViewport({scale:s});const c=document.createElement('canvas');c.className='pd-cv';c.style.width=p.sw+'px';c.style.height=p.sh+'px';c.width=Math.ceil(vp.width);c.height=Math.ceil(vp.height);
-    const x=c.getContext('2d',{alpha:false});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:vp}).promise;
-    if(PD.doc===doc&&p.el&&p.el.isConnected&&p.vis){const old=p.cv;p.el.prepend(c);p.cv=c;p.scale=s;if(old){old.remove();old.width=old.height=0}}else{c.width=c.height=0}
+/* Schärfe: Jede Seite liegt als Ganzes in Bildschirmauflösung vor (Zoom × Pixeldichte, bis ~8 Megapixel).
+   Zoomst du weiter hinein, wird zusätzlich nur der sichtbare Ausschnitt in voller Auflösung gerendert (Detailbild),
+   so bleibt kleine Schrift auch bei 400–800 % scharf, ohne dass das iPad zu viel Speicher braucht. */
+const PD_BASEPX=8e6,PD_DETAILPX=1.1e7;
+const pdDpr=()=>Math.min(3,Math.max(1,window.devicePixelRatio||1));
+function pdTargetScale(p){return Math.min(PD.z*pdDpr(),Math.sqrt(PD_BASEPX/(p.sw*p.sh)))}
+function pdVisRect(p,m){const r=PD.view.getBoundingClientRect();const x0=-PD.vx/PD.z-p.left,y0=-PD.vy/PD.z-p.top,x1=x0+r.width/PD.z,y1=y0+r.height/PD.z;const mx=(x1-x0)*m,my=(y1-y0)*m;
+  const a={x0:Math.max(0,x0-mx),y0:Math.max(0,y0-my),x1:Math.min(p.sw,x1+mx),y1:Math.min(p.sh,y1+my)};return a.x1-a.x0>1&&a.y1-a.y0>1?a:null}
+function pdDropDetail(p){if(p&&p.dt){p.dt.cv.remove();p.dt.cv.width=p.dt.cv.height=0;p.dt=null}}
+function pdDetailWant(p){const want=PD.z*pdDpr();if(!p.cv||!p.scale||want<=p.scale*1.05)return 0;const v=pdVisRect(p,0);if(!v)return 0;const d=p.dt;
+  if(d&&Math.abs(d.s-want)/want<.08&&v.x0>=d.x0-.5&&v.y0>=d.y0-.5&&v.x1<=d.x1+.5&&v.y1<=d.y1+.5)return 0;return want}
+function pdQueueRender(){if(!PD.pdf||!PD.doc)return;const cur=PD.cur;const want=PD.z*pdDpr();
+  const base=PD.pages.filter(p=>{if(!p.n||!p.vis)return false;if(!p.scale)return true;const t=pdTargetScale(p);return p.scale<t*.94||p.scale>t*1.7}).sort((a,b)=>Math.abs(PD.pages.indexOf(a)-cur)-Math.abs(PD.pages.indexOf(b)-cur));
+  const det=[];for(const p of PD.pages){if(!p.dt)continue;if(!p.vis||want<=p.scale*1.05||!pdVisRect(p,0))pdDropDetail(p)}
+  if(!PD.act||PD.act.kind!=='pinch')for(const p of PD.pages)if(p.n&&p.vis&&!base.includes(p)&&pdDetailWant(p))det.push(p);
+  PD.queue=[...base.map(p=>({p,k:'b'})),...det.map(p=>({p,k:'d'}))];pdPump()}
+async function pdPump(){if(PD.busy)return;const it=PD.queue.shift();if(!it)return;const p=it.p;PD.busy=true;const doc=PD.doc,pdf=PD.pdf;
+  try{if(it.k==='d'){const s0=pdDetailWant(p);if(s0&&PD.act?.kind!=='pinch'){let v=pdVisRect(p,.25),s=s0;const area=r=>(r.x1-r.x0)*(r.y1-r.y0)*s*s;
+        if(area(v)>PD_DETAILPX)v=pdVisRect(p,0);if(area(v)>PD_DETAILPX)s=Math.sqrt(PD_DETAILPX/((v.x1-v.x0)*(v.y1-v.y0)));
+        const pg=await pdf.getPage(p.n);const vp=pg.getViewport({scale:s});const c=document.createElement('canvas');c.className='pd-cv pd-dt';
+        c.width=Math.ceil((v.x1-v.x0)*s);c.height=Math.ceil((v.y1-v.y0)*s);c.style.cssText=`left:${v.x0}px;top:${v.y0}px;width:${c.width/s}px;height:${c.height/s}px`;
+        const x=c.getContext('2d',{alpha:false});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+        await pg.render({canvasContext:x,viewport:vp,transform:[1,0,0,1,-v.x0*s,-v.y0*s]}).promise;
+        if(PD.doc===doc&&p.cv&&p.cv.isConnected&&p.vis){pdDropDetail(p);p.cv.after(c);p.dt={cv:c,s,...v}}else{c.width=c.height=0}}}
+    else{const s=pdTargetScale(p);const pg=await pdf.getPage(p.n);const vp=pg.getViewport({scale:s});const c=document.createElement('canvas');c.className='pd-cv';c.style.width=p.sw+'px';c.style.height=p.sh+'px';c.width=Math.ceil(vp.width);c.height=Math.ceil(vp.height);
+      const x=c.getContext('2d',{alpha:false});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:x,viewport:vp}).promise;
+      if(PD.doc===doc&&p.el&&p.el.isConnected&&p.vis){const old=p.cv;p.el.prepend(c);p.cv=c;p.scale=s;if(old){old.remove();old.width=old.height=0}if(pdDetailWant(p))PD.queue.push({p,k:'d'})}else{c.width=c.height=0}}
   }catch{}
   PD.busy=false;if(PD.doc===doc)pdPump()}
 
 /* Handschrift einer Seite */
 const pdFill=s=>!!(s.wm&&!s.sh&&!s.hl);
-function pdStrokeSvg(s,sel){const hl=!!s.hl;if(pdFill(s))return `<path data-id="${s.id}"${sel?' class="sel"':''} d="${inkD(s)}" fill="${WB_COLORS[s.c]||WB_COLORS[0]}" stroke="none"/>`;return `<path data-id="${s.id}"${sel?' class="sel"':''} d="${inkPath(s.pts,s.sh)}" stroke="${hl?(PD_HL[s.c]||PD_HL[0]):(WB_COLORS[s.c]||WB_COLORS[0])}" stroke-width="${s.w}" stroke-linecap="${hl?'butt':'round'}" stroke-linejoin="round" fill="none"${hl?' stroke-opacity=".45"':''}/>`}
+function pdStrokeSvg(s,sel){const hl=!!s.hl;if(pdFill(s))return `<path data-id="${s.id}"${sel?' class="sel"':''} d="${inkD(s)}" fill="${pdCol(s.c)}" stroke="none"/>`;return `<path data-id="${s.id}"${sel?' class="sel"':''} d="${inkPath(s.pts,s.sh)}" stroke="${hl?pdHlCol(s.c):(pdCol(s.c))}" stroke-width="${s.w}" stroke-linecap="${hl?'butt':'round'}" stroke-linejoin="round" fill="none"${hl?' stroke-opacity=".45"':''}/>`}
 function pdRenderInk(pid,noThumb){const p=pdPage(pid);if(!p||!p.el)return;const items=PD.ink[pid]||[];const sel=PD.sel&&PD.sel.pid===pid?new Set(PD.sel.ids):null;
   const svg=p.el.querySelector('svg');
   svg.querySelector('.g-hl').innerHTML=items.filter(i=>i.type==='ink'&&i.hl).map(s=>pdStrokeSvg(s,sel&&sel.has(s.id))).join('');
@@ -3470,7 +3546,7 @@ function pdRenderImgs(p){const box=p.el.querySelector('.pd-imgs');const items=(P
   for(const it of items){let el=box.querySelector(`.pd-im[data-id="${it.id}"]`);
     if(!el){const m=S.media.find(x=>x.id===it.media);el=document.createElement('div');el.className='pd-im';el.dataset.id=it.id;el.innerHTML=m?`<img src="${esc(m.data)}" alt="" draggable="false">`:'<span>Bild nicht verfügbar</span>';box.prepend(el)}
     el.style.cssText=`left:${it.x}px;top:${it.y}px;width:${it.w}px;height:${it.h}px`;el.classList.toggle('sel',!!(PD.sel&&PD.sel.ids.includes(it.id)))}}
-function pdPlaceText(el,it){el.style.left=it.x+'px';el.style.top=it.y+'px';el.style.width=it.w+'px';el.style.transform='';const ta=el.firstChild;ta.style.fontSize=it.fs+'px';ta.style.color=WB_COLORS[it.c]||WB_COLORS[0];el.classList.toggle('sel',!!(PD.sel&&PD.sel.ids.includes(it.id)));pdAutosize(ta)}
+function pdPlaceText(el,it){el.style.left=it.x+'px';el.style.top=it.y+'px';el.style.width=it.w+'px';el.style.transform='';const ta=el.firstChild;ta.style.fontSize=it.fs+'px';ta.style.color=pdCol(it.c);el.classList.toggle('sel',!!(PD.sel&&PD.sel.ids.includes(it.id)));pdAutosize(ta)}
 const pdAutosize=ta=>{ta.style.height='auto';ta.style.height=ta.scrollHeight+'px'};
 function pdBlurText(){const ae=document.activeElement;if(ae&&ae.tagName==='TEXTAREA'&&ae.closest('#pdStack'))ae.blur()}
 function pdTextBox(p,it){const el=p.el.querySelector(`.pd-t[data-id="${it.id}"]`);const h=el?el.offsetHeight:it.fs*1.4;return {x0:it.x,y0:it.y,x1:it.x+it.w,y1:it.y+h}}
@@ -3488,7 +3564,7 @@ function pdSelDraw(){document.querySelectorAll('#pdStack .pd-selbox').forEach(x=
   const b=pdSelBox();const h=$('#pdSelH');if(!b){bar.hidden=true;if(h)h.hidden=true;return}const p=pdPage(PD.sel.pid);const pad=5;if(h)h.hidden=false;
   p.el.querySelector('.g-ui').insertAdjacentHTML('beforeend',`<rect class="pd-selbox" x="${b.x0-pad}" y="${b.y0-pad}" width="${b.x1-b.x0+pad*2}" height="${b.y1-b.y0+pad*2}" rx="3" vector-effect="non-scaling-stroke"/>`);
   const items=pdSelItems();const onlyHl=items.every(i=>i.hl);
-  bar.innerHTML=`<div class="pd-colors">${(onlyHl?PD_HL:WB_COLORS.slice(0,6)).map((c,i)=>`<button class="sw" style="--c:${c}" data-act="pd-scolor" data-i="${i}" aria-label="Auswahl umfärben"></button>`).join('')}</div><button class="btn ghost small" data-act="pd-sdup">Duplizieren</button><button class="btn ghost small danger-txt" data-act="pd-sdel">Löschen</button>`;
+  bar.innerHTML=`<div class="pd-colors">${(onlyHl?PD_HL:WB_COLORS.slice(0,6)).map((c,i)=>`<button class="sw" style="--c:${c}" data-act="pd-scolor" data-i="${i}" aria-label="Auswahl umfärben"></button>`).join('')}${(onlyHl?PD.myHl:PD.myCols).map(h=>`<button class="sw" style="--c:${h}" data-act="pd-scolor" data-c="${h}" aria-label="Auswahl umfärben"></button>`).join('')}</div><button class="btn ghost small" data-act="pd-sdup">Duplizieren</button><button class="btn ghost small danger-txt" data-act="pd-sdel">Löschen</button>`;
   bar.hidden=false;pdSelBarPos()}
 function pdSelBarPos(){const bar=$('#pdSelBar');if(!bar||bar.hidden||!PD.sel)return;const b=pdSelBox();const p=pdPage(PD.sel.pid);if(!b||!p)return;const r=PD.view.getBoundingClientRect();
   const sx=PD.vx+(p.left+(b.x0+b.x1)/2)*PD.z,top=PD.vy+(p.top+b.y0-5)*PD.z,bottom=PD.vy+(p.top+b.y1+5)*PD.z;const bw=bar.offsetWidth,bh=bar.offsetHeight;
@@ -3541,6 +3617,18 @@ async function pdPageOp(op,i,d){const pages=PD.doc.pages;const p=pages[i];if(!p)
     for(const e of [...PD.undo,...PD.redo])delete e[p.id];await pdSaveInk(PD.doc.id,p.id,[]);pdLayout();pdGoto(Math.min(i,pages.length-1));toast('Seite gelöscht.')}
   pdThumbs();pdSaveMeta()}
 
+/* Seitenübersicht: Ziehen zum Umsortieren */
+function pdThDragStart(d){const side=$('#pdSide');d.on=true;try{side.setPointerCapture(d.id)}catch{}d.th.classList.add('drag');
+  const pg=d.th.querySelector('.pd-th-pg');const r=pg.getBoundingClientRect();const g=pg.cloneNode(true);g.className='pd-th-pg pd-th-ghost';g.removeAttribute('data-act');g.style.width=r.width+'px';g.style.height=r.height+'px';
+  d.ox=d.sx-r.left;d.oy=d.sy-r.top;d.ghost=g;document.body.appendChild(g);if(navigator.vibrate)try{navigator.vibrate(8)}catch{}pdThDragMove(d)}
+function pdThDragMove(d){const side=$('#pdSide');d.ghost.style.transform=`translate(${d.x-d.ox}px,${d.y-d.oy}px) rotate(-2deg)`;
+  const sr=side.getBoundingClientRect();if(d.y<sr.top+40)side.scrollTop-=12;else if(d.y>sr.bottom-40)side.scrollTop+=12;
+  const ths=[...side.querySelectorAll('.pd-th')];let t=ths.length;for(let k=0;k<ths.length;k++){const r=ths[k].getBoundingClientRect();if(d.y<r.top+r.height/2){t=k;break}}d.t=t;
+  ths.forEach((el,k)=>{el.classList.toggle('drop-b',k===t&&t!==d.i&&t!==d.i+1);el.classList.toggle('drop-a',t===ths.length&&k===ths.length-1&&d.i!==ths.length-1)})}
+function pdThDragEnd(d,cancel){const side=$('#pdSide');d.ghost.remove();side.querySelectorAll('.drag,.drop-b,.drop-a').forEach(el=>el.classList.remove('drag','drop-b','drop-a'));
+  PD.thSwallow=true;setTimeout(()=>{PD.thSwallow=false},80);const i=d.i,t=d.t;if(cancel||t==null||t===i||t===i+1)return;
+  const pages=PD.doc.pages;const [pg]=pages.splice(i,1);const j=t>i?t-1:t;pages.splice(j,0,pg);if(!i||!j)PD.coverDirty=true;pdSetSel(null);pdLayout();pdThumbs();pdGoto(j);pdSaveMeta();toast(`Seite ${i+1} ist jetzt Seite ${j+1}.`)}
+
 /* Seitenübersicht */
 function pdThumbs(){const side=$('#pdSide');if(!side||!PD.doc)return;
   side.innerHTML=`<div class="pd-side-h"><b>Seiten</b><span class="num muted">${PD.pages.length}</span></div>`+PD.pages.map((p,i)=>`<div class="pd-th${i===PD.cur?' on':''}${p.bm?' bm':''}" data-i="${i}" data-pid="${p.id}"><button class="pd-th-pg" data-act="pd-goto" data-i="${i}" aria-label="Zu Seite ${i+1}" style="aspect-ratio:${p.w}/${p.h}">${p.n?`${p.mr||p.mb?`<svg viewBox="0 0 ${p.w} ${p.h}" preserveAspectRatio="none">${pdMarginSvg(p)}</svg>`:''}<img alt="" hidden style="width:${p.sw/p.w*100}%;height:${p.sh/p.h*100}%">`:`<svg viewBox="0 0 ${p.w} ${p.h}" preserveAspectRatio="none">${pdBgSvg(p)}</svg>`}<svg class="pd-th-ink" viewBox="0 0 ${p.w} ${p.h}" preserveAspectRatio="none"></svg></button><span>${i+1}</span><button class="pd-th-m" data-act="pd-page-menu" data-i="${i}" aria-label="Seite ${i+1}: Aktionen">⋯</button></div>`).join('')
@@ -3562,14 +3650,14 @@ function pdThumbImg(pid){const p=pdPage(pid);if(!p||!p.n)return;const set=u=>{co
 
 /* Bedienung: Pencil schreibt, Finger blättert und zoomt (wie im Whiteboard) */
 function pdLive(p,g){const el=document.createElementNS('http://www.w3.org/2000/svg','path');p.el.querySelector('.'+g).appendChild(el);return el}
-function pdLiveUpd(){const a=PD.act;if(!a||!a.el)return;const s=a.s;
-  if(pdFill(s)){a.el.setAttribute('d',inkOutline(s.pts,s.wm,s.w));if(a.el._i!==2){a.el._i=2;a.el.setAttribute('fill',WB_COLORS[s.c]||WB_COLORS[0]);a.el.setAttribute('stroke','none')}return}
+function pdLiveUpd(){const a=PD.act;if(!a||!a.el)return;const s0=a.s;const s=a.pred&&a.kind==='ink'&&!a.straight?{...s0,pts:s0.pts.concat(a.pred),wm:s0.wm&&s0.wm.concat(s0.wm[s0.wm.length-1])}:s0;
+  if(pdFill(s)){a.el.setAttribute('d',inkOutline(s.pts,s.wm,s.w));if(a.el._i!==2){a.el._i=2;a.el.setAttribute('fill',pdCol(s.c));a.el.setAttribute('stroke','none')}return}
   if(a.el._i===2){a.el._i=0;a.el.removeAttribute('fill')}
   a.el.setAttribute('d',inkPath(s.pts,s.sh));
-  if(!a.el._i){a.el._i=1;const hl=!!s.hl;a.el.setAttribute('stroke',hl?PD_HL[s.c]:WB_COLORS[s.c]);a.el.setAttribute('stroke-linecap',hl?'butt':'round');a.el.setAttribute('stroke-linejoin','round');a.el.setAttribute('fill','none');if(hl)a.el.setAttribute('stroke-opacity','.45')}
+  if(!a.el._i){a.el._i=1;const hl=!!s.hl;a.el.setAttribute('stroke',hl?pdHlCol(s.c):pdCol(s.c));a.el.setAttribute('stroke-linecap',hl?'butt':'round');a.el.setAttribute('stroke-linejoin','round');a.el.setAttribute('fill','none');if(hl)a.el.setAttribute('stroke-opacity','.45')}
   a.el.setAttribute('stroke-width',s.w)}
 /* Druck und Neigung wie im Whiteboard (wbPenM): Breitenfaktor pro Punkt in s.wm */
-function pdPressure(act,ev,added){if(ev.pointerType!=='pen'||act.s.hl)return;act.pm=wbPenM(ev,act.pm||null);const wm=act.s.wm||(act.s.wm=[]);if(added||!wm.length)wm.push(act.pm.m);else wm[wm.length-1]=Math.max(wm[wm.length-1],act.pm.m)}
+function pdPressure(act,ev,added){if(ev.pointerType!=='pen'||act.s.hl||PD.penType==='ball')return;act.pm=wbPenM(ev,act.pm||null);const wm=act.s.wm||(act.s.wm=[]);if(added||!wm.length)wm.push(act.pm.m);else wm[wm.length-1]=Math.max(wm[wm.length-1],act.pm.m)}
 /* Am Ende kurz still halten: fast gerader Strich wird zur Linie (nicht bei Ziffern und Kurven) */
 function pdHoldArm(act){clearTimeout(act.hold);if(!PD.hold)return;act.hold=setTimeout(()=>{if(PD.act!==act||act.straight||act.shaped)return;const p=act.s.pts;if(p.length<8)return;
   const x0=p[0],y0=p[1],x1=p[p.length-2],y1=p[p.length-1];const L=Math.hypot(x1-x0,y1-y0);
@@ -3709,11 +3797,18 @@ function pdBmToggle(i){const dp=PD.doc&&PD.doc.pages[i],rp=PD.pages[i];if(!dp)re
   pdSaveMeta();pdBmUi();const th=document.querySelector(`#pdSide .pd-th[data-i="${i}"]`);if(th)th.classList.toggle('bm',!!dp.bm);
   const f=$('#pdFind');if(f&&!f.hidden&&!$('#pdFindQ').value.trim())pdFindRun('');toast(dp.bm?`Lesezeichen auf Seite ${i+1} gesetzt.`:`Lesezeichen von Seite ${i+1} entfernt.`)}
 /* Suche im PDF-Text und in getippten Notizen */
+/* Inhaltsverzeichnis (Gliederung) aus dem PDF, falls vorhanden */
+async function pdOutline(){const pdf=PD.pdf;if(!pdf)return [];if(PD.outline&&PD.outline.pdf===pdf)return PD.outline.list;const list=[];
+  try{const root=await pdf.getOutline();const walk=async(items,lvl)=>{for(const it of items||[]){if(list.length>=300)return;let idx=-1;
+      try{let dest=it.dest;if(typeof dest==='string')dest=await pdf.getDestination(dest);if(Array.isArray(dest)&&dest[0]!=null)idx=typeof dest[0]==='number'?dest[0]:await pdf.getPageIndex(dest[0])}catch{}
+      const i=idx>=0?PD.pages.findIndex(p=>p.n===idx+1):-1;if(i>=0&&String(it.title||'').trim())list.push({t:String(it.title).trim().slice(0,140),lvl:Math.min(lvl,3),i});
+      if(lvl<3)await walk(it.items,lvl+1)}};await walk(root,0)}catch{}
+  PD.outline={pdf,list};return list}
 function pdFindToggle(open){const f=$('#pdFind');if(!f)return;const show=open==null?f.hidden:open;f.hidden=!show;
   if(show){const q=$('#pdFindQ');pdFindRun(q.value);setTimeout(()=>q.focus(),30)}else{pdBlurText();document.activeElement&&document.activeElement.id==='pdFindQ'&&document.activeElement.blur()}}
 async function pdFindRun(q){const box=$('#pdFindR');if(!box||!PD.doc)return;q=String(q||'').trim();const tok=PD.findTok=(PD.findTok||0)+1;
-  if(q.length<2){const bms=PD.pages.map((p,i)=>({p,i})).filter(x=>x.p.bm);
-    box.innerHTML=`<div class="pd-menu-h">Lesezeichen</div>`+(bms.length?bms.map(({p,i})=>`<button class="pd-find-it" data-act="pd-goto" data-i="${i}"><b class="num">S. ${i+1}</b><span>${p.n?`PDF-Seite ${p.n}`:`Leere Seite (${pdPaperLabel(p.bg)})`}</span></button>`).join('')
+  if(q.length<2){const bms=PD.pages.map((p,i)=>({p,i})).filter(x=>x.p.bm);const ol=await pdOutline();if(tok!==PD.findTok)return;
+    box.innerHTML=(ol.length?`<div class="pd-menu-h">Inhalt</div>`+ol.map(o=>`<button class="pd-find-it pd-ol" style="--l:${o.lvl}" data-act="pd-goto" data-i="${o.i}"><b class="num">S. ${o.i+1}</b><span>${esc(o.t)}</span></button>`).join(''):'')+`<div class="pd-menu-h">Lesezeichen</div>`+(bms.length?bms.map(({p,i})=>`<button class="pd-find-it" data-act="pd-goto" data-i="${i}"><b class="num">S. ${i+1}</b><span>${p.n?`PDF-Seite ${p.n}`:`Leere Seite (${pdPaperLabel(p.bg)})`}</span></button>`).join('')
       :`<p class="pd-find-empty">Noch keine Lesezeichen. Mit ${wbIco(PD_ICO.bm)} oben markierst du die aktuelle Seite.</p>`);
     PD.found=[];return}
   box.innerHTML='<p class="pd-find-empty">Suche …</p>';const nq=q.toLowerCase();const res=[];
@@ -3745,6 +3840,28 @@ function pdAddText(p,x,y,ww,fsz){const items=PD.ink[p.id]||(PD.ink[p.id]=[]);con
 
 function pdBind(){
   const v=PD.view,st=$('#pdStack');
+  /* Eigene Farbe (Farbwähler) und Favoriten (lange drücken = bearbeiten) */
+  const tl=$('#pdTools');
+  tl.addEventListener('change',e=>{const k=e.target.dataset&&e.target.dataset.pick;if(!k)return;const c=String(e.target.value||'').toLowerCase();if(!/^#[0-9a-f]{6}$/.test(c))return;
+    if(k==='hl'){PD.hl=c;PD.myHl=[c,...PD.myHl.filter(x=>x!==c)].slice(0,3);LS.set('pdHl',c);LS.set('pdMyHl',PD.myHl);if(PD.tool!=='hl')return pdSetTool('hl')}
+    else{PD.color=c;PD.myCols=[c,...PD.myCols.filter(x=>x!==c)].slice(0,3);LS.set('pdColor',c);LS.set('pdMyCols',PD.myCols);if(!['pen','shape','text'].includes(PD.tool))return pdSetTool('pen')}
+    tl.innerHTML=pdToolsHtml()});
+  let favT=0;tl.addEventListener('pointerdown',e=>{const b=e.target.closest('.pd-fav:not(.add)');if(!b)return;clearTimeout(favT);PD.favLp=false;favT=setTimeout(()=>{PD.favLp=true;pdFavMenu(+b.dataset.i)},550)});
+  ['pointerup','pointercancel','pointerleave'].forEach(t=>tl.addEventListener(t,()=>clearTimeout(favT)));
+  tl.addEventListener('contextmenu',e=>{const b=e.target.closest('.pd-fav:not(.add)');if(!b)return;e.preventDefault();clearTimeout(favT);pdFavMenu(+b.dataset.i)});
+  /* Seitenübersicht: Seiten per Ziehen umsortieren (Maus/Pencil sofort, Finger nach kurzem Halten) */
+  const side=$('#pdSide');
+  side.addEventListener('pointerdown',e=>{const th=e.target.closest('.pd-th');if(!th||e.target.closest('.pd-th-m')||e.button>0)return;
+    const d=PD.thDrag={i:+th.dataset.i,th,id:e.pointerId,sx:e.clientX,sy:e.clientY,x:e.clientX,y:e.clientY,on:false,touch:e.pointerType==='touch'};
+    if(d.touch)d.lp=setTimeout(()=>{if(PD.thDrag===d)pdThDragStart(d)},380)});
+  side.addEventListener('pointermove',e=>{const d=PD.thDrag;if(!d||e.pointerId!==d.id)return;d.x=e.clientX;d.y=e.clientY;
+    if(!d.on){if(Math.hypot(d.x-d.sx,d.y-d.sy)<7)return;if(d.touch){clearTimeout(d.lp);PD.thDrag=null;return}pdThDragStart(d)}
+    e.preventDefault();pdThDragMove(d)});
+  const thEnd=e=>{const d=PD.thDrag;if(!d||e.pointerId!==d.id)return;clearTimeout(d.lp);PD.thDrag=null;if(d.on)pdThDragEnd(d,e.type==='pointercancel')};
+  side.addEventListener('pointerup',thEnd);side.addEventListener('pointercancel',thEnd);
+  side.addEventListener('touchmove',e=>{if(PD.thDrag&&PD.thDrag.on)e.preventDefault()},{passive:false});
+  side.addEventListener('contextmenu',e=>{if(PD.thDrag)e.preventDefault()});
+  side.addEventListener('click',e=>{if(PD.thSwallow){PD.thSwallow=false;e.stopPropagation();e.preventDefault()}},true);
   PD.ro=new ResizeObserver(()=>{if(!PD.doc)return;if(PD.fitted)pdFitWidth(PD.cur);else pdApply()});PD.ro.observe(v);
   v.addEventListener('wheel',e=>{e.preventDefault();pdStopMom();
     if(e.ctrlKey||e.metaKey)pdZoomAt(PD.z*Math.exp(-e.deltaY*(e.deltaMode===1?.05:.006)),e.clientX,e.clientY);
@@ -3808,6 +3925,7 @@ function pdBind(){
       if(act.shaped)return;
       if(act.straight){const q=loc(e);act.s.pts=[pts[0],pts[1],R2(q.x),R2(q.y)];pdLiveUpd();return}
       const md=.6/PD.z;for(const ev of evs){const q=loc(ev);const add=Math.hypot(q.x-pts[pts.length-2],q.y-pts[pts.length-1])>=md;if(add)pts.push(R2(q.x),R2(q.y));pdPressure(act,ev,add)}
+      act.pred=null;if(e.getPredictedEvents){const pe=e.getPredictedEvents();if(pe.length){const q=loc(pe[Math.min(pe.length-1,1)]);if(Math.hypot(q.x-pts[pts.length-2],q.y-pts[pts.length-1])<14/PD.z)act.pred=[R2(q.x),R2(q.y)]}}
       if(Math.hypot(e.clientX-act.hx,e.clientY-act.hy)>3){act.hx=e.clientX;act.hy=e.clientY;pdHoldArm(act)}
       pdLiveUpd();return}
     if(act.kind==='shape'){e.preventDefault();const q=loc(e);act.s.pts=wbShapePts(PD.shape,act.x0,act.y0,q.x,q.y,e.shiftKey,act.s.w);pdLiveUpd();return}
@@ -3834,6 +3952,7 @@ function pdBind(){
       if(act.kind==='ink'&&!act.s.hl&&!act.straight&&!act.shaped&&PD.scribble&&e.type!=='pointercancel'&&pdScribble(act.s.pts)){const ids=pdScribbleHits(act.p,act.s);
         if(ids.length){pdSnap([act.p.id]);const set=new Set(ids);PD.ink[act.p.id]=PD.ink[act.p.id].filter(i=>!set.has(i.id));pdRenderInk(act.p.id);pdChanged(act.p.id);toast(`Weggekritzelt (${ids.length===1?'1 Strich':ids.length+' Striche'}). Mit ↶ oder Zwei-Finger-Tipp zurückholen.`);return}}
       if(act.kind==='shape'){const b=wbBox({...act.s,w:0});if(Math.max(b.x1-b.x0,b.y1-b.y0)<3/PD.z)return}
+      if(act.kind==='ink'&&PD.smooth&&!act.s.hl&&!act.s.sh&&!act.straight&&!act.shaped)pdSmoothPts(act.s);
       pdSnap([act.p.id]);(PD.ink[act.p.id]=PD.ink[act.p.id]||[]).push(act.s);act.p.el.querySelector(act.s.hl?'.g-hl':'.g-pen').insertAdjacentHTML('beforeend',pdStrokeSvg(act.s,false));pdThumbInkSoon(act.p.id);pdChanged(act.p.id);
       if(act.s.hl)pdHlSnap(act.p,act.s);return}
     if(act.kind==='erase'){if(act.ptype!=='mouse')pdRing();const pids=Object.keys(act.snaps);if(pids.length){pdPushUndo(act.snaps);pids.forEach(pid=>{pdChanged(pid);pdThumbInkSoon(pid)})}return}
@@ -3875,6 +3994,10 @@ function pdHelp(){openSheet(`<div class="pad"><h2>PDFs: Gesten und Kürzel</h2><
   <li>Radierer «Genau» entfernt nur, was du überfährst, «Ganzer Strich» den ganzen Strich. Drei Grössen, «Nur Marker» lässt die Schrift stehen.</li>
   <li>Marker über eine Textzeile im PDF ziehen: rastet sauber auf die Zeile ein.</li>
   <li>«+ Seite» fügt nach der aktuellen Seite ein kariertes Blatt für deine Lösungen ein. In der Seitenübersicht (Seitenzahl oben antippen) verschiebst und löschst du Seiten.</li>
+  <li>Favoriten (rechts neben den Werkzeugen): Stift oder Marker mit Farbe und Stärke einstellen, dann ☆+ tippen. Danach reicht ein Tipp auf den Favoriten. Lange drücken: verschieben oder entfernen.</li>
+  <li>Stiftart: Füller wird mit mehr Druck dicker, Kugelschreiber bleibt immer gleich dick. Der bunte Kreis bei den Farben öffnet den Farbwähler für eigene Farben.</li>
+  <li>Seitenübersicht: Seite mit dem Finger kurz halten und an eine neue Stelle ziehen (mit Maus oder Pencil direkt ziehen).</li>
+  <li>Inhaltsverzeichnis: Hat das PDF eine Gliederung, steht sie in der Suche (Lupe) oben unter «Inhalt».</li>
   <li>Lasso: Geschriebenes einkreisen, dann mit dem Finger oder Pencil verschieben, umfärben oder löschen. Am runden Griff unten rechts vergrösserst oder verkleinerst du die Auswahl.</li>
   <li>«+ Einfügen» → Bild oder Screenshot legt ein Bild auf die aktuelle Seite. Kopiertes Foto oder Text: mit drei Fingern zusammenziehen, oder mit dem Finger lange auf die Seite drücken und «Einsetzen» tippen. Auf dem Mac ⌘V, Rechtsklick oder Hineinziehen.</li>
   <li>Bilder verschiebst du mit dem Finger, die Grösse änderst du am runden Griff unten rechts.</li>
@@ -3899,7 +4022,7 @@ async function pdBuild(d,ink){
   if(d.file&&d.pages.some(p=>p.n)){let buf=null;try{buf=await IDB.get(pdKey(d.id))}catch{}if(!buf&&CL.user)buf=await clPdfDown(d.id);
     if(!buf){toast('Das Original-PDF fehlt auf diesem Gerät. Öffne das Dokument und verbinde die Datei.');return null}
     try{src=await L.PDFDocument.load(buf,{ignoreEncryption:true})}catch{toast('Dieses PDF lässt sich nicht exportieren.');return null}
-    pjs=PD_CACHE.get(d.id);if(!pjs){try{pjs=await (await loadPdfJs()).getDocument({data:new Uint8Array(buf.slice(0))}).promise;pdCacheSet(d.id,pjs)}catch{toast('Dieses PDF lässt sich nicht exportieren.');return null}}}
+    pjs=PD_CACHE.get(d.id);if(!pjs){try{pjs=await (await loadPdfJs()).getDocument(pdfOpts(new Uint8Array(buf.slice(0)))).promise;pdCacheSet(d.id,pjs)}catch{toast('Dieses PDF lässt sich nicht exportieren.');return null}}}
   const out=await L.PDFDocument.create();out.setTitle(d.title||'Dokument');out.setCreator('Studienplaner HF');
   const font=await out.embedFont(L.StandardFonts.Helvetica);
   const hasM=pg=>{const m=pdMargin(d,pg);return !!(m.mr||m.mb)};
@@ -3920,19 +4043,19 @@ async function pdBuild(d,ink){
     page.pushOperators(L.pushGraphicsState(),L.setLineJoin(L.LineJoinStyle.Round));
     for(const s of [...items.filter(i=>i.type==='ink'&&i.hl),...items.filter(i=>i.type==='ink'&&!i.hl)]){
       const q=[];for(let i=0;i<s.pts.length;i+=2){const [X,Y]=map(s.pts[i],s.pts[i+1]);q.push(Math.round(X*100)/100,Math.round(-Y*100)/100)}
-      if(pdFill(s)){page.drawSvgPath(inkOutline(q,s.wm,s.w),{x:0,y:0,color:pdRgb(L,WB_COLORS[s.c]||WB_COLORS[0])});continue}
-      const o={x:0,y:0,borderColor:pdRgb(L,s.hl?(PD_HL[s.c]||PD_HL[0]):(WB_COLORS[s.c]||WB_COLORS[0])),borderWidth:s.w,borderLineCap:s.hl?L.LineCapStyle.Butt:L.LineCapStyle.Round};
+      if(pdFill(s)){page.drawSvgPath(inkOutline(q,s.wm,s.w),{x:0,y:0,color:pdRgb(L,pdCol(s.c))});continue}
+      const o={x:0,y:0,borderColor:pdRgb(L,s.hl?pdHlCol(s.c):pdCol(s.c)),borderWidth:s.w,borderLineCap:s.hl?L.LineCapStyle.Butt:L.LineCapStyle.Round};
       if(s.hl){o.borderOpacity=.45;o.blendMode=L.BlendMode.Multiply}
       page.drawSvgPath(inkPath(q,s.sh),o)}
     page.pushOperators(L.popGraphicsState());
-    for(const t of items.filter(i=>i.type==='text')){pdWrap(font,t.text,t.fs,t.w-4).forEach((ln,i)=>{if(!ln.trim())return;const [X,Y]=map(t.x+2,t.y+2+t.fs*(1.3*i+.95));page.drawText(ln,{x:X,y:Y,size:t.fs,font,color:pdRgb(L,WB_COLORS[t.c]||WB_COLORS[0]),rotate:L.degrees(ang)})})}
+    for(const t of items.filter(i=>i.type==='text')){pdWrap(font,t.text,t.fs,t.w-4).forEach((ln,i)=>{if(!ln.trim())return;const [X,Y]=map(t.x+2,t.y+2+t.fs*(1.3*i+.95));page.drawText(ln,{x:X,y:Y,size:t.fs,font,color:pdRgb(L,pdCol(t.c)),rotate:L.degrees(ang)})})}
   }
   return await out.save();
 }
 function pdExportMargin(L,page,pg,mr,mb,H){const dc=L.rgb(.68,.72,.78);const x0=mr?pg.w:0,y0=mr?0:pg.h,x1=pg.w+mr,y1=pg.h+mb;
   for(let x=pdGridFrom(x0);x<x1;x+=PD_GRID)for(let y=pdGridFrom(y0);y<y1;y+=PD_GRID)page.drawCircle({x,y:H-y,size:.9,color:dc});
   page.drawLine(mr?{start:{x:pg.w,y:0},end:{x:pg.w,y:H},thickness:.8,color:L.rgb(.87,.89,.92)}:{start:{x:0,y:H-pg.h},end:{x:pg.w,y:H-pg.h},thickness:.8,color:L.rgb(.87,.89,.92)})}
-function pdExportBg(L,page,pg){const H=pg.h,c=L.rgb(.79,.83,.89),t=.6;
+function pdExportBg(L,page,pg){const H=pg.h,c=L.rgb(.79,.83,.89),t=.6;const gl=pdBgLines(pg);if(gl){for(const g of gl){const col=pdRgb(L,g.c);for(const q of g.s)page.drawLine({start:{x:q[0],y:H-q[1]},end:{x:q[2],y:H-q[3]},thickness:g.w,color:col})}return}
   if(pg.bg==='grid'){for(let x=PD_GRID;x<pg.w;x+=PD_GRID)page.drawLine({start:{x,y:0},end:{x,y:H},thickness:t,color:c});for(let y=PD_GRID;y<H;y+=PD_GRID)page.drawLine({start:{x:0,y:H-y},end:{x:pg.w,y:H-y},thickness:t,color:c})}
   else if(pg.bg==='lines'){for(let y=71.5;y<H;y+=24)page.drawLine({start:{x:0,y:H-y},end:{x:pg.w,y:H-y},thickness:t,color:L.rgb(.76,.81,.88)})}
   else if(pg.bg==='dots'){const dc=L.rgb(.68,.72,.78);for(let x=PD_GRID/2;x<pg.w;x+=PD_GRID)for(let y=PD_GRID/2;y<H;y+=PD_GRID)page.drawCircle({x,y:H-y,size:.9,color:dc})}}
@@ -3958,9 +4081,15 @@ document.addEventListener('click',async e=>{
   else if(act==='pd-export')pdExport(id);
   else if(act==='pd-share')pdExport(null,true);
   else if(act==='pd-tool')pdSetTool(el.dataset.t);
-  else if(act==='pd-color'){PD.color=+el.dataset.i;LS.set('pdColor',PD.color);if(!['pen','shape','text'].includes(PD.tool))pdSetTool('pen');else $('#pdTools').innerHTML=pdToolsHtml()}
+  else if(act==='pd-fav'){if(PD.favLp){PD.favLp=false;return}const f=PD.favs[+el.dataset.i];if(!f)return;if(f.t==='hl'){PD.hl=f.c;PD.hlSize=f.s;LS.set('pdHl',f.c);LS.set('pdHlSize',f.s)}else{PD.color=f.c;PD.size=f.s;PD.penType=f.k||'fountain';LS.set('pdColor',f.c);LS.set('pdSize',f.s);LS.set('pdPenType',PD.penType)}pdSetTool(f.t)}
+  else if(act==='pd-favadd'){if(PD.favs.length>=10){toast('Höchstens 10 Favoriten. Lange auf einen drücken, um ihn zu entfernen.');return}const f=PD.tool==='hl'?{t:'hl',c:PD.hl,s:PD.hlSize}:{t:'pen',c:PD.color,s:PD.size,k:PD.penType};PD.favs=[...PD.favs,f];pdFavSave();toast('Als Favorit gespeichert.')}
+  else if(act==='pd-favdel'){PD.favs=PD.favs.filter((_,i)=>i!==+el.dataset.i);closeSheet();pdFavSave()}
+  else if(act==='pd-favmove'){const i=+el.dataset.i,j=i+(+el.dataset.d);if(j<0||j>=PD.favs.length)return;const a=PD.favs.slice();[a[i],a[j]]=[a[j],a[i]];PD.favs=a;closeSheet();pdFavSave()}
+  else if(act==='pd-pentype'){PD.penType=el.dataset.k;LS.set('pdPenType',PD.penType);$('#pdTools').innerHTML=pdToolsHtml();toast(PD.penType==='ball'?'Kugelschreiber: Der Strich bleibt immer gleich dick.':'Füller: Mit mehr Druck wird der Strich dicker.')}
+  else if(act==='pd-smooth'){PD.smooth=!PD.smooth;LS.set('pdSmooth',PD.smooth);el.textContent=pdSmoothLabel()}
+  else if(act==='pd-color'){PD.color=el.dataset.c||+el.dataset.i;LS.set('pdColor',PD.color);if(!['pen','shape','text'].includes(PD.tool))pdSetTool('pen');else $('#pdTools').innerHTML=pdToolsHtml()}
   else if(act==='pd-size'){PD.size=+el.dataset.i;LS.set('pdSize',PD.size);$('#pdTools').innerHTML=pdToolsHtml()}
-  else if(act==='pd-hl'){PD.hl=+el.dataset.i;LS.set('pdHl',PD.hl);$('#pdTools').innerHTML=pdToolsHtml()}
+  else if(act==='pd-hl'){PD.hl=el.dataset.c||+el.dataset.i;LS.set('pdHl',PD.hl);$('#pdTools').innerHTML=pdToolsHtml()}
   else if(act==='pd-hlsize'){PD.hlSize=+el.dataset.i;LS.set('pdHlSize',PD.hlSize);$('#pdTools').innerHTML=pdToolsHtml()}
   else if(act==='pd-fs'){PD.fs=+el.dataset.i;LS.set('pdFs',PD.fs);$('#pdTools').innerHTML=pdToolsHtml()}
   else if(act==='pd-shape'){PD.shape=el.dataset.s;LS.set('pdShape',PD.shape);$('#pdTools').innerHTML=pdToolsHtml()}
@@ -3993,7 +4122,7 @@ document.addEventListener('click',async e=>{
   else if(act==='pd-finger'){PD.finger=!PD.finger;LS.set('pdFinger',PD.finger);el.textContent=pdFingerLabel();toast(PD.finger?'Der Finger schreibt jetzt auch. Blättern mit zwei Fingern.':'Nur der Apple Pencil schreibt. Mit dem Finger blätterst du.')}
   else if(act==='pd-hold'){PD.hold=!PD.hold;LS.set('pdHold',PD.hold);el.textContent=pdHoldLabel()}
   else if(act==='pd-help'){el.closest('details')?.removeAttribute('open');pdHelp()}
-  else if(act==='pd-scolor'){const i=+el.dataset.i;pdSelEdit((items,set)=>{const onlyHl=items.filter(x=>set.has(x.id)).every(x=>x.hl);for(const it of items)if(set.has(it.id)&&(!!it.hl===onlyHl))it.c=i})}
+  else if(act==='pd-scolor'){const i=el.dataset.c||+el.dataset.i;pdSelEdit((items,set)=>{const onlyHl=items.filter(x=>set.has(x.id)).every(x=>x.hl);for(const it of items)if(set.has(it.id)&&(!!it.hl===onlyHl))it.c=i})}
   else if(act==='pd-sdup'){const s=PD.sel;if(!s)return;const clones=pdSelItems().map(it=>{const c=JSON.parse(JSON.stringify(it));c.id=wbUid();if(c.type!=='ink'){c.x+=14;c.y+=14}else c.pts=c.pts.map(v=>R2(v+14));return c});pdSnap([s.pid]);PD.ink[s.pid].push(...clones);PD.sel={pid:s.pid,ids:clones.map(c=>c.id)};pdRenderInk(s.pid);pdSelDraw();pdChanged(s.pid)}
   else if(act==='pd-sdel'){const s=PD.sel;if(!s)return;pdSnap([s.pid]);const set=new Set(s.ids);PD.ink[s.pid]=PD.ink[s.pid].filter(i=>!set.has(i.id));PD.sel=null;pdRenderInk(s.pid);pdSelDraw();pdChanged(s.pid)}
 });
