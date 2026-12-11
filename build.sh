@@ -15,6 +15,10 @@ cd "$(dirname "$0")"
   printf '<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%%}</style>\n'
   printf '</head>\n<body>\n'
   cat src/studienplaner.html
+  # Tools-Switcher oben rechts (Wechsel zu Work Board und den anderen Apps, Liste von tools.timoschmid.ch/apps.json)
+  printf '\n<script>window.TOOLS_SWITCHER={current:"lerntracker"};\n'
+  cat src/tools-switcher.js
+  printf '</script>'
   printf '\n<script>if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(function(){});</script>\n'
   printf '</body>\n</html>\n'
 } > index.html

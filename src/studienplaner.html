@@ -999,6 +999,9 @@ body.pd-open .fab,body.pd-open .fs-bar{display:none}
 .ed-tools button:last-child{padding-right:30px}
 .pane-split .ed-body{padding:14px 20px 28px}
 .wb-bar{background:var(--surface);padding:8px 12px;gap:8px 10px}
+/* Tools-Switcher (Knopf oben rechts, nur online): Platz über den Seitenköpfen freihalten */
+html.has-tools-switcher main{padding-top:58px}
+body.wb-fullscreen .tools-switcher{display:none}
 </style>
 
 <div class="app" lang="de">
@@ -4247,7 +4250,10 @@ let clResolve=null;
 function clGate(){ // liefert die Datenbank nach dem Login, oder null für «nur dieses Gerät»
   return new Promise(res=>{
     clResolve=res;clViewLoading();
-    try{CL.client=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:'sp-auth'}})}catch{clResolve=null;res(null);return}
+    // Gleicher Speicherschlüssel wie im Work Board (Supabase-Standard): liegen beide Apps unter derselben Adresse, gilt ein Login für beide
+    const AUTH_KEY='sb-'+new URL(SB_URL).hostname.split('.')[0]+'-auth-token';
+    try{if(!localStorage.getItem(AUTH_KEY)&&localStorage.getItem('sp-auth')){localStorage.setItem(AUTH_KEY,localStorage.getItem('sp-auth'))}localStorage.removeItem('sp-auth')}catch{}
+    try{CL.client=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:AUTH_KEY}})}catch{clResolve=null;res(null);return}
     CL.client.auth.onAuthStateChange((ev,session)=>{
       if(ev==='PASSWORD_RECOVERY'){CL.hold='recovery';clViewNewPw();return}
       if(CL.hold)return;
